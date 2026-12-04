@@ -276,6 +276,12 @@ avatarthu keepalive run
 
 `avatarthu menubar start|stop|status` 保留兼容。旧的 `avatarthu web` 现在也打开 App；`avatarthu edit 作业编号` 直接进入 App 内的报告编辑器。`--no-open` 仅用于旧入口与诊断兼容。
 
+### 同步和切换 CC Switch 供应商
+
+打开桌面 App 的「设置与状态 → CC Switch 供应商」，可以分别查看 Claude Code 和 Codex CLI 的当前供应商。页面打开时每 5 秒同步一次，切回窗口时也会刷新。只装了 CC Switch 桌面版时，可以点「打开 CC Switch」更换配置。
+
+要直接在 AvatarTHU 切换，请安装与本机 CC Switch 数据库版本兼容的 CC Switch CLI，并让 `cc-switch` 命令可用。macOS 可用 `brew install cc-switch-cli`。选择供应商后点对应的「切换」，会更改本机该 CLI 的配置，新启动的作业会话随即使用。两个工具可以分别切换，CLI 继续使用自己的默认模型。[CC Switch CLI 安装说明](https://github.com/SaladDay/cc-switch-cli#installation)
+
 ## 分别选择主写与复审 harness
 
 ```sh

@@ -256,6 +256,12 @@ The toolbar has one **Sync courses** action. It immediately connects to Web Lear
 
 The settings view includes service controls, CLI health checks, school login, keepalive checks and failed-task recovery. `avatarthu menubar start|stop|status` remains supported. `avatarthu web` is a compatibility alias for opening the App; `avatarthu edit ID` opens its report editor. `--no-open` remains only for compatibility and diagnostics.
 
+### Sync and switch CC Switch providers
+
+Open **Settings → CC Switch providers** in the desktop app to see the active Claude Code and Codex CLI providers. The list refreshes every five seconds while visible and when the window regains focus. With just the CC Switch desktop app installed, use **Open CC Switch** to change providers.
+
+To switch directly in AvatarTHU, install a CC Switch CLI version compatible with your local CC Switch database and make the `cc-switch` executable available. On macOS, use `brew install cc-switch-cli`. Select a provider and click **Switch** to update that CLI's configuration on this computer. New assignment sessions use the selection. Each tool keeps its own default model. [CC Switch CLI installation](https://github.com/SaladDay/cc-switch-cli#installation)
+
 ## Choose writer and reviewer harnesses
 
 ```sh

@@ -45,10 +45,14 @@ func command(ctx context.Context, argv ...string) *exec.Cmd {
 	return cmd
 }
 func capture(ctx context.Context, dir string, timeout time.Duration, argv ...string) ([]byte, []byte, error) {
+	return captureEnv(ctx, dir, timeout, nil, argv...)
+}
+func captureEnv(ctx context.Context, dir string, timeout time.Duration, env []string, argv ...string) ([]byte, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := command(ctx, argv...)
 	cmd.Dir = dir
+	cmd.Env = env
 	var out, err bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &err
@@ -182,7 +186,8 @@ func (a *App) probe(tool, path string) M {
 		return r
 	}
 	err := attempt(func() {
-		out, se, e := capture(a.Ctx, a.Root, 20*time.Second, path, "--version")
+		env := modelEnv(tool)
+		out, se, e := captureEnv(a.Ctx, a.Root, 20*time.Second, env, path, "--version")
 		if e != nil {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
@@ -191,27 +196,33 @@ func (a *App) probe(tool, path string) M {
 		if tool == "claude" {
 			args = []string{path, "auth", "status", "--json"}
 		}
-		out, se, e = capture(a.Ctx, a.Root, 30*time.Second, args...)
-		if e != nil {
+		out, se, e = captureEnv(a.Ctx, a.Root, 30*time.Second, env, args...)
+		missingLogin := strings.Contains(strings.ToLower(string(out)+string(se)), "not logged in")
+		_, exited := e.(*exec.ExitError)
+		providerAuth := tool == "codex" && missingLogin && (e == nil || exited) && codexProviderAuth(env)
+		if e != nil && !providerAuth {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
 		if tool == "claude" {
 			m := parseMap(out)
 			ensure(boolean(m, "loggedIn"), "claude 尚未登录；请运行 claude 完成登录")
 		}
-		ensure(!strings.Contains(strings.ToLower(string(out)+string(se)), "not logged"), tool+" 尚未登录")
+		ensure(!missingLogin || providerAuth, tool+" 尚未登录")
 		args = []string{path, "--help"}
 		required := []string{"--safe-mode", "--no-session-persistence", "--json-schema"}
 		if tool == "codex" {
 			args = []string{path, "exec", "--help"}
 			required = []string{"--ephemeral", "--ignore-rules", "--output-schema"}
 		}
-		out, _, e = capture(a.Ctx, a.Root, 20*time.Second, args...)
+		out, _, e = captureEnv(a.Ctx, a.Root, 20*time.Second, env, args...)
 		check(e)
 		for _, flag := range required {
 			ensure(strings.Contains(string(out), flag), tool+" 版本不兼容，缺少 "+flag+"；请更新 CLI")
 		}
 		merge(r, M{"usable": true, "reason": "可启动，登录检查通过", "action": "实际执行中的额度、网络和权限错误会保存在作业状态中"})
+		if providerAuth {
+			r["reason"] = "已配置 Codex 供应商凭据，连接将在执行任务时验证"
+		}
 	})
 	if err != nil {
 		failure := failureFields(err)

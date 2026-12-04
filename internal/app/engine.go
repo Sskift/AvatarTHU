@@ -59,7 +59,7 @@ func modelCommand(executor, job string, schema, plan M) []string {
 	writeJSON(filepath.Join(job, "output-schema.json"), schema)
 	return []string{exe, "-a", "never", "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-rules", "--sandbox", sandbox, "--disable", "memories", "--disable", "multi_agent", "--disable", "apps", "--disable", "hooks", "--disable", "skill_search", "--enable", "skip_host_skill_discovery", "-c", "project_doc_max_bytes=0", "-c", "memories.generate_memories=false", "-c", `developer_instructions=""`, "-c", "mcp_servers={}", "--output-schema", filepath.Join(job, "output-schema.json"), "--output-last-message", filepath.Join(job, "engine-output.json"), "--json", "--color", "never", "-C", job, "-"}
 }
-func modelEnv() []string {
+func modelEnv(executor string) []string {
 	env := []string{}
 	for _, entry := range os.Environ() {
 		key := strings.SplitN(entry, "=", 2)[0]
@@ -70,6 +70,9 @@ func modelEnv() []string {
 		if !skip {
 			env = append(env, entry)
 		}
+	}
+	if key, dir := ccSwitchConfigDir(executor); dir != "" {
+		env = append(env, key+"="+dir)
 	}
 	return append(env, "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "AVATARTHU_HEADLESS=1")
 }
@@ -123,7 +126,7 @@ func (a *App) runHarness(executor, job, prompt string, schema M, role string, pl
 	metadata := M{"executor": executor, "role": role, "model_selection": "cli-default", "started_at": stamp(), "fresh_session": true, "headless": true}
 	cmd := command(ctx, args...)
 	cmd.Dir = job
-	cmd.Env = modelEnv()
+	cmd.Env = modelEnv(executor)
 	cmd.Stdin = strings.NewReader(prompt)
 	stdout, finishStream := observeCLI(executor, job, role, log)
 	defer finishStream()

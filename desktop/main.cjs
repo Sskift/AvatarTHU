@@ -8,6 +8,7 @@ const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
 const run = promisify(execFile);
 const bridge = require('./bridge.cjs');
+const {createCCSwitch} = require('./ccswitch.cjs');
 const {watchState} = require('./state.cjs');
 const arg = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : '';
 function defaultRoot() {
@@ -23,6 +24,7 @@ let window, tray, quitting = false, overview, refreshTimer, doctorAt = 0;
 let refreshPromise, refreshAgain = false, refreshDebounce, stateWatcher, sequence = 0, snapshot, published = '';
 let lastRoute = bridge.route(process.argv);
 const controls = new Map();
+const ccSwitch = createCCSwitch();
 app.setName('AvatarTHU');
 app.setPath('userData', path.join(root, 'desktop'));
 protocol.registerSchemesAsPrivileged([{scheme: 'avatarthu', privileges: {standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true}}]);
@@ -209,6 +211,18 @@ if (!app.requestSingleInstanceLock({route: lastRoute, hidden: process.argv.inclu
       }
     });
     ipcMain.handle('avatar:control', (event, action) => { validateSender(event); return control(action); });
+    ipcMain.handle('avatar:ccswitch-list', event => { validateSender(event); return ccSwitch.list(); });
+    ipcMain.handle('avatar:ccswitch-switch', (event, tool, provider, current) => {
+      validateSender(event);
+      return ccSwitch.switchProvider(tool, provider, current);
+    });
+    ipcMain.handle('avatar:ccswitch-open', async event => {
+      validateSender(event);
+      try {
+        const handler = await app.getApplicationInfoForProtocol('ccswitch://');
+        if (!handler.path || await shell.openPath(handler.path)) throw new Error();
+      } catch { throw new Error('无法打开 CC Switch，请从系统应用列表启动。'); }
+    });
     ipcMain.handle('avatar:refresh', event => { validateSender(event); return refresh(); });
     ipcMain.handle('avatar:reveal', async (event, place) => {
       validateSender(event);

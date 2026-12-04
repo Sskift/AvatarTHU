@@ -9,3 +9,10 @@ html[data-desktop] body {overscroll-behavior:none}
 .desktop-control-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .desktop-folder-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .desktop-command-result {white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:var(--muted);margin-top:10px}
+.ccswitch-panel {margin-top:14px}
+.ccswitch-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.settings .ccswitch-heading h2 {margin:0}
+.ccswitch-provider {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 12px;margin-top:12px}
+.ccswitch-provider select {width:100%}
+.ccswitch-provider small {grid-column:1/-1;overflow-wrap:anywhere}
+.ccswitch-panel [data-result]:not(:empty) {margin-top:10px;font-size:13px}

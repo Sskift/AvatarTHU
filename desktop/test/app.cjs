@@ -7,6 +7,7 @@ const os = require('node:os');
 const http = require('node:http');
 const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
+const {DatabaseSync} = require('node:sqlite');
 
 (async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'avatar-desktop-test-'));
@@ -206,7 +207,14 @@ const {promisify} = require('node:util');
     await fs.mkdir(path.join(root, 'data/tasks'));
     await fs.writeFile(path.join(root, 'config.json'), JSON.stringify({menubar_enabled: false}));
     await fs.writeFile(path.join(root, 'data/editor-endpoint.json'), JSON.stringify({host: '127.0.0.1:' + server.address().port, token}));
-    const env = {...process.env}; delete env.ELECTRON_RUN_AS_NODE;
+    const profileDir = path.join(root, 'cc-switch');
+    await fs.mkdir(profileDir);
+    const profiles = new DatabaseSync(path.join(profileDir, 'cc-switch.db'));
+    try {
+      profiles.exec(`CREATE TABLE providers (id TEXT, app_type TEXT, name TEXT, is_current INT, sort_index INT);
+        INSERT INTO providers VALUES ('one','claude','Fixture One',1,1),('two','claude','Fixture Two',0,2),('code','codex','Fixture Codex',1,1)`);
+    } finally { profiles.close(); }
+    const env = {...process.env, CC_SWITCH_CONFIG_DIR: profileDir}; delete env.ELECTRON_RUN_AS_NODE;
     const executablePath = process.env.AVATARTHU_DESKTOP_BINARY;
     const baseArgs = executablePath ? [] : [path.resolve(__dirname, '..')];
     electron = await _electron.launch({...(executablePath ? {executablePath} : {}), args: [...baseArgs, '--home', root], env, timeout: 60000});
@@ -529,7 +537,13 @@ const {promisify} = require('node:util');
     await page.locator('.brand').click();
     await page.locator('[data-nav="settings"]').click();
     await page.getByRole('heading', {name: '后台与连接', exact: true}).waitFor();
+    const provider = page.getByRole('combobox', {name: 'Claude Code 供应商'});
+    await page.getByText('当前使用 Fixture One', {exact: true}).waitFor();
+    assert.equal(await provider.inputValue(), 'one');
     await page.locator('[name="poll_hours"]').fill('17');
+    await fs.writeFile(path.join(profileDir, 'settings.json'), JSON.stringify({currentProviderClaude: 'two'}));
+    await page.getByText('当前使用 Fixture Two', {exact: true}).waitFor();
+    assert.equal(await provider.inputValue(), 'two');
     health.learn.state = 'expired'; health.poll_hours = 24; await signalState();
     await page.getByText('需要登录', {exact: true}).waitFor({timeout: 2500});
     assert.equal(await page.locator('[name="poll_hours"]').inputValue(), '17');

@@ -8,6 +8,7 @@ AvatarTHU is an independent Go implementation. It does not invoke or bundle a Py
 - [gorilla/websocket](https://github.com/gorilla/websocket): the local browser DevTools connection, BSD-2-Clause.
 - [ledongthuc/pdf](https://github.com/ledongthuc/pdf): PDF text extraction, BSD-3-Clause; based on rsc/pdf.
 - [yuin/goldmark](https://github.com/yuin/goldmark): Markdown parsing, MIT.
+- AvatarTHU uses go-toml under the MIT license to read Codex provider settings. [go-toml](https://github.com/pelletier/go-toml)
 - `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/image`: HTML, cookie domain validation, Windows process support, and image decoding, BSD-3-Clause.
 - Feishu optionally invokes the official [Lark CLI](https://github.com/larksuite/cli). Its binary/source is not bundled. An existing installation is reused, or `@larksuite/cli@1.0.96` is installed through npm into the user's data directory when Feishu is enabled.
 - Claude Code and Codex CLI remain separately installed tools with their own licenses, accounts and model settings. They are not bundled.
