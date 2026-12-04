@@ -13,6 +13,10 @@ const {promisify} = require('node:util');
   const token = 'b'.repeat(64), taskID = '0123456789abcdef';
   const task = {id: taskID, title: 'Lab 1 · 信号与频谱', course: '数字信号处理', course_id: 'course1', status: 'awaiting', revision: 1, deadline: '2026-11-20 23:59', can_submit: true, artifact_count: 2};
   const health = {daemon: {state: 'running', phase: '等待调度'}, learn: {state: 'valid'}, lark: {enabled: false}, cli: [{tool: 'codex', state: 'ready', required: true}, {tool: 'claude', state: 'unknown', required: false}], writer: 'codex', reviewer: 'codex', poll_hours: 12, scan: {}, version: 'desktop-fixture'};
+  const ccSwitch = {tools: {
+    claude: {selected: '', current: 'a', providers: [{id: 'a', name: 'Campus'}, {id: 'b', name: 'Lab'}]},
+    codex: {selected: '', current: '', providers: []}
+  }};
   const overview = {courses: [{id: 'course1', name: '数字信号处理', semester: '2026-2027-1', tasks: 1}, {id: 'course2', name: '计算机图形学基础', semester: '2026-2027-1', tasks: 1}], tasks: [task,{id:'0123456789abcdee',course_id:'course2',course:'计算机图形学基础',title:'Lab 2 · 曲面细分',status:'reviewing',revision:2,deadline:'2026-11-24 23:59',artifact_count:0}], health};
   const draft = {version: 1, base_revision: 1, markdown: '# 实验报告\n\n这是独立的桌面测试材料。', base_markdown: '# 实验报告\n\n这是独立的桌面测试材料。'};
   const editorRequests = [];
@@ -115,6 +119,12 @@ const {promisify} = require('node:util');
           res.setHeader('Content-Type', 'application/json'); res.end(captured); return;
         }
         return json(overview);
+      }
+      if (url.pathname === '/api/workspace/ccswitch') {
+        if (req.method === 'POST') {
+          ccSwitch.tools[input.tool].selected = input.provider;
+        }
+        return json(ccSwitch);
       }
       if (url.pathname === '/api/workspace/health') return json(health);
       if (url.pathname === '/api/workspace/scan') {
@@ -529,6 +539,18 @@ const {promisify} = require('node:util');
     await page.locator('.brand').click();
     await page.locator('[data-nav="settings"]').click();
     await page.getByRole('heading', {name: '后台与连接', exact: true}).waitFor();
+    const providers = page.locator('select[data-ccswitch="claude"]');
+    await providers.locator('option', {hasText: '跟随 CC Switch · Campus'}).waitFor({state: 'attached'});
+    await providers.selectOption('b');
+    await page.getByText('服务商已切换，将用于新会话', {exact: true}).waitFor();
+    assert.equal(ccSwitch.tools.claude.selected, 'b');
+    ccSwitch.tools.claude.current = 'b';
+    ccSwitch.tools.claude.providers[1].name = 'Lab renamed';
+    await providers.locator('option', {hasText: '跟随 CC Switch · Lab renamed'}).waitFor({state: 'attached'});
+    assert.equal(await providers.inputValue(), 'b');
+    await providers.selectOption('');
+    await page.getByText('已恢复跟随 CC Switch', {exact: true}).waitFor();
+    assert.equal(ccSwitch.tools.claude.selected, '');
     await page.locator('[name="poll_hours"]').fill('17');
     health.learn.state = 'expired'; health.poll_hours = 24; await signalState();
     await page.getByText('需要登录', {exact: true}).waitFor({timeout: 2500});

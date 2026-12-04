@@ -558,6 +558,17 @@ func (a *App) workspaceAPI(w http.ResponseWriter, r *http.Request) bool {
 			in := M{}
 			check(decodeWorkspaceJSON(w, r, &in))
 			result = a.workspaceFileAction(a.workspaceCourse(str(in, "course")), in)
+		case action == "ccswitch" && len(parts) == 3 && r.Method == "GET":
+			result = a.ccSwitchCatalog()
+		case action == "ccswitch" && len(parts) == 3 && r.Method == "POST":
+			var in struct {
+				Tool     string  `json:"tool"`
+				Provider *string `json:"provider"`
+			}
+			check(decodeWorkspaceJSON(w, r, &in))
+			ensure(in.Provider != nil, "请选择 CC Switch 配置")
+			a.selectCCSwitch(in.Tool, *in.Provider)
+			result = a.ccSwitchCatalog()
 		case action == "settings" && r.Method == "POST":
 			in := M{}
 			check(decodeWorkspaceJSON(w, r, &in))

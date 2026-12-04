@@ -66,6 +66,17 @@ func Main(args []string) (code int) {
 		a.init(*noLogin, *noStart)
 	case "configure":
 		a.configure(args[1:])
+	case "ccswitch":
+		if len(args) == 3 {
+			id := args[2]
+			if id == "--follow" {
+				id = ""
+			}
+			a.selectCCSwitch(args[1], id)
+		} else {
+			ensure(len(args) == 1, "用法：avatarthu ccswitch [claude|codex 配置ID|--follow]")
+		}
+		fmt.Println(string(jsonBytes(a.ccSwitchCatalog())))
 	case "status":
 		a.status()
 	case "app":
@@ -441,6 +452,8 @@ avatarthu login thu|lark                   登录网络学堂；飞书可选
 avatarthu login lark --profile NAME        为本项目选择独立的飞书应用配置
 avatarthu reconnect lark                   重连本项目的飞书监听
 avatarthu resend ID                        补发当前版本作业卡片和审阅文档
+avatarthu ccswitch                         查看本机 CC Switch 配置和当前选择
+avatarthu ccswitch claude ID               为 AvatarTHU 固定服务商，--follow 恢复跟随
 avatarthu configure --writer claude --reviewer codex  分别选择主写和复审 harness
 avatarthu configure --reviewer claude      只更换复审 harness；两角色均可选 claude/codex
 avatarthu configure --poll-interval 12h     设置课程轮询，保活固定 10 分钟

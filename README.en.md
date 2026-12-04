@@ -293,6 +293,20 @@ Writer and reviewer processes set `AVATARTHU_HEADLESS=1`. Background checks exer
 
 Cross-review can catch omissions and mistakes, but it does not guarantee mathematical, experimental, or program correctness. You remain responsible for the final review and submission decision.
 
+### CC Switch providers
+
+Open **Settings → CC Switch 服务商**. The two selectors show the current Claude and Codex providers and refresh every five seconds while the page is visible. Both tools follow CC Switch by default, including official sign-in and local routing. Pick a direct API-key provider to use it for new AvatarTHU sessions. Writing, review and assignment questions all use this selection.
+
+AvatarTHU stores the provider ID and reads the profile again for each new process. Renaming the provider or rotating its key in CC Switch takes effect automatically. If a pinned provider is removed, select another or return to **跟随 CC Switch**. For official accounts or protocol conversion, activate the provider in CC Switch and use follow mode.
+
+To do the same from the terminal, list the providers and replace `campus` with an `id` under the corresponding tool.
+
+```sh
+avatarthu ccswitch
+avatarthu ccswitch claude campus
+avatarthu ccswitch claude --follow
+```
+
 ## Feishu and review
 
 ```sh

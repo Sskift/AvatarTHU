@@ -442,7 +442,54 @@ async function pollActivity(){
  finally{activityBusy=false;}
 }
 
-function renderSettings(h){settingsDirty=false;$('content').innerHTML='<div class="settings"><form id="settings-form" class="panel"><h2>作业处理方式</h2><div class="form-row">'+[['writer','主写'],['reviewer','复审']].map(([key,label])=>'<label>'+label+'<select name="'+key+'">'+['claude','codex'].map(c=>'<option value="'+c+'" '+(h[key]===c?'selected':'')+'>'+harness(c)+'</option>').join('')+'</select></label>').join('')+'</div><p class="hint">两者分别选择，可以相同。使用各自 CLI 的默认模型配置，每一阶段独立启动新会话。</p><label>课程同步间隔（小时）<input name="poll_hours" type="number" min="0.016667" max="8760" step="any" value="'+esc(h.poll_hours||12)+'" required></label><p class="hint">默认每 12 小时同步课程，网络学堂每 10 分钟保活。更改应用于后续任务，已开始的任务沿用启动时的分工。</p><button class="primary" type="submit">保存设置</button><span id="settings-result" class="muted" role="status"></span></form></div><div class="section-heading"><h2>运行状态</h2></div><section class="panel" id="health"></section><p class="muted" id="scan-result"></p>';}
+function ccSwitchPanel(){
+ return '<section id="ccswitch" class="panel" aria-labelledby="ccswitch-title"><h2 id="ccswitch-title">CC Switch 服务商</h2><p class="hint">默认跟随本机 CC Switch。固定直连 API Key 配置后，AvatarTHU 的新会话会使用它。官方登录和代理路由可在 CC Switch 中切换。</p><div class="form-row">'+
+  ['claude','codex'].map(tool=>'<label>'+harness(tool)+' 服务商<select data-ccswitch="'+tool+'" disabled><option>正在读取…</option></select></label>').join('')+
+  '</div><p class="muted" role="status" id="ccswitch-result"></p></section>';
+}
+function showCCSwitch(panel, catalog){
+ for(const select of panel.querySelectorAll('[data-ccswitch]')){
+  const group=catalog.tools[select.dataset.ccswitch];
+  const current=group.providers.find(p=>p.id===group.current);
+  const options=[new Option('跟随 CC Switch'+(current?' · '+current.name:''),'')];
+  for(const p of group.providers)options.push(new Option(p.name,p.id));
+  if(group.selected&&!group.providers.some(p=>p.id===group.selected)){
+   const missing=new Option('已固定（当前不可用） · '+group.selected,group.selected);
+   missing.disabled=true;options.push(missing);
+  }
+  select.replaceChildren(...options);select.value=group.selected;
+  select.disabled=!group.selected&&!group.providers.length;
+ }
+}
+async function syncCCSwitch(change){
+ const panel=$('ccswitch');
+ if(!panel||panel.saving||(!change&&panel.reading))return;
+ const sequence=(panel.sequence||0)+1;panel.sequence=sequence;panel.reading=true;
+ if(change){
+  panel.saving=true;
+  for(const select of panel.querySelectorAll('select'))select.disabled=true;
+ }
+ try{
+  const catalog=await api('/ccswitch',change);
+  if(!panel.isConnected||sequence!==panel.sequence)return;
+  if(change||JSON.stringify(catalog)!==JSON.stringify(panel.catalog))showCCSwitch(panel,catalog);
+  panel.catalog=catalog;
+  $('ccswitch-result').textContent=catalog.message||'';
+  if(change)toast(change.provider?'服务商已切换，将用于新会话':'已恢复跟随 CC Switch');
+ }catch(e){
+  if(!panel.isConnected||sequence!==panel.sequence)return;
+  if(panel.catalog)showCCSwitch(panel,panel.catalog);
+  $('ccswitch-result').textContent=e.message;
+ }finally{
+  if(sequence===panel.sequence){panel.reading=false;panel.saving=false;}
+ }
+}
+document.addEventListener('change',e=>{
+ const tool=e.target.dataset.ccswitch;
+ if(tool)syncCCSwitch({tool,provider:e.target.value});
+});
+
+function renderSettings(h){settingsDirty=false;$('content').innerHTML='<div class="settings"><form id="settings-form" class="panel"><h2>作业处理方式</h2><div class="form-row">'+[['writer','主写'],['reviewer','复审']].map(([key,label])=>'<label>'+label+'<select name="'+key+'">'+['claude','codex'].map(c=>'<option value="'+c+'" '+(h[key]===c?'selected':'')+'>'+harness(c)+'</option>').join('')+'</select></label>').join('')+'</div><p class="hint">两者分别选择，可以相同。使用各自 CLI 的默认模型配置，每一阶段独立启动新会话。</p><label>课程同步间隔（小时）<input name="poll_hours" type="number" min="0.016667" max="8760" step="any" value="'+esc(h.poll_hours||12)+'" required></label><p class="hint">默认每 12 小时同步课程，网络学堂每 10 分钟保活。更改应用于后续任务，已开始的任务沿用启动时的分工。</p><button class="primary" type="submit">保存设置</button><span id="settings-result" class="muted" role="status"></span></form>'+ccSwitchPanel()+'</div><div class="section-heading"><h2>运行状态</h2></div><section class="panel" id="health"></section><p class="muted" id="scan-result"></p>';}
 async function renderRoute(){
  if(!ready)return;routeFailed=false;const id=++renderID,params=new URLSearchParams(location.hash.slice(1));
  if(params.get('task')&&!params.get('view')){location.replace('/editor'+location.hash);return;}
@@ -465,7 +512,7 @@ async function renderRoute(){
   if(['overview','artifacts'].includes(currentView))renderOverview();
   else if(currentView==='courses'){
    $('content').innerHTML='<div class="filters"><input type="search" id="course-search" placeholder="搜索课程" aria-label="搜索课程"><select id="semester-filter" aria-label="筛选学期"><option value="">全部学期</option>'+[...new Set(overview.courses.map(c=>c.semester))].map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></div><div class="grid" id="course-results"></div>';renderCourseResults();
-  }else if(currentView==='settings')renderSettings(overview.health);
+  }else if(currentView==='settings'){renderSettings(overview.health);syncCCSwitch();}
   else if(currentView==='files'){
    if(!$('directory-results')){
     directoryData=null;directoryShownKey=null;$('content').innerHTML=directoryShell();
@@ -721,7 +768,8 @@ async function start(){
   await refresh();
  }catch(e){disconnected(e.message);$('content').innerHTML=empty('等待连接本机后台','后台恢复后会自动重新连接。');}
  setInterval(pollActivity,2500);
- const resume=()=>{if(!document.hidden){refresh().catch(e=>disconnected(e.message));pollActivity();}};
+ setInterval(()=>{if(!document.hidden)syncCCSwitch();},5000);
+ const resume=()=>{if(!document.hidden){refresh().catch(e=>disconnected(e.message));pollActivity();syncCCSwitch();}};
  document.addEventListener('visibilitychange',resume);
  window.addEventListener('focus',resume);
  if(!window.avatarDesktop?.onState)setInterval(resume,5000);

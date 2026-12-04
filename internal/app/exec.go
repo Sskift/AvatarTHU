@@ -45,10 +45,14 @@ func command(ctx context.Context, argv ...string) *exec.Cmd {
 	return cmd
 }
 func capture(ctx context.Context, dir string, timeout time.Duration, argv ...string) ([]byte, []byte, error) {
+	return captureEnv(ctx, dir, timeout, nil, argv...)
+}
+func captureEnv(ctx context.Context, dir string, timeout time.Duration, env []string, argv ...string) ([]byte, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := command(ctx, argv...)
 	cmd.Dir = dir
+	cmd.Env = env
 	var out, err bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &err
@@ -182,7 +186,9 @@ func (a *App) probe(tool, path string) M {
 		return r
 	}
 	err := attempt(func() {
-		out, se, e := capture(a.Ctx, a.Root, 20*time.Second, path, "--version")
+		env, cleanup := a.ccSwitchEnv(tool, modelEnv())
+		defer cleanup()
+		out, se, e := captureEnv(a.Ctx, a.Root, 20*time.Second, env, path, "--version")
 		if e != nil {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
@@ -191,7 +197,7 @@ func (a *App) probe(tool, path string) M {
 		if tool == "claude" {
 			args = []string{path, "auth", "status", "--json"}
 		}
-		out, se, e = capture(a.Ctx, a.Root, 30*time.Second, args...)
+		out, se, e = captureEnv(a.Ctx, a.Root, 30*time.Second, env, args...)
 		if e != nil {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
@@ -206,7 +212,7 @@ func (a *App) probe(tool, path string) M {
 			args = []string{path, "exec", "--help"}
 			required = []string{"--ephemeral", "--ignore-rules", "--output-schema"}
 		}
-		out, _, e = capture(a.Ctx, a.Root, 20*time.Second, args...)
+		out, _, e = captureEnv(a.Ctx, a.Root, 20*time.Second, env, args...)
 		check(e)
 		for _, flag := range required {
 			ensure(strings.Contains(string(out), flag), tool+" 版本不兼容，缺少 "+flag+"；请更新 CLI")

@@ -317,6 +317,20 @@ avatarthu configure --max-review-rounds 3
 
 交叉复审能发现遗漏和错误，但不等于数学、实验或程序正确性的保证。最终审阅和提交决定始终由本人作出。
 
+### CC Switch 服务商
+
+打开 **设置与状态 → CC Switch 服务商**。页面每 5 秒读取本机 CC Switch 的 Claude 和 Codex 配置，两个下拉框分别显示各自正在使用的服务商。默认跟随 CC Switch，包括官方登录和本地代理路由。选择一个直连 API Key 配置即可只为 AvatarTHU 固定服务商，从下一次启动主写、复审或作业问答时生效。
+
+固定配置后，AvatarTHU 只保存服务商 ID。每个新进程都从 CC Switch 读取最新配置，所以更名和密钥轮换会自动生效。固定项被删除时，任务会提示重新选择。需要官方账号或协议转换的配置，可在 CC Switch 中启用，再在 AvatarTHU 选择“跟随 CC Switch”。
+
+终端也可操作。先用第一条命令查看 `tools` 中对应服务商的 `id`，再用它替换示例中的 `campus`。
+
+```sh
+avatarthu ccswitch
+avatarthu ccswitch claude campus
+avatarthu ccswitch claude --follow
+```
+
 ## 飞书与审阅
 
 ```sh

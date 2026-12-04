@@ -123,7 +123,9 @@ func (a *App) runHarness(executor, job, prompt string, schema M, role string, pl
 	metadata := M{"executor": executor, "role": role, "model_selection": "cli-default", "started_at": stamp(), "fresh_session": true, "headless": true}
 	cmd := command(ctx, args...)
 	cmd.Dir = job
-	cmd.Env = modelEnv()
+	env, cleanupConfig := a.ccSwitchEnv(executor, modelEnv())
+	defer cleanupConfig()
+	cmd.Env = env
 	cmd.Stdin = strings.NewReader(prompt)
 	stdout, finishStream := observeCLI(executor, job, role, log)
 	defer finishStream()

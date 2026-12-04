@@ -25,6 +25,14 @@ func runCodexEngineTestCLI() {
 		check(err)
 	}
 	fixture := readMap(filepath.Join(job, "cli-fixture.json"))
+	if boolean(fixture, "check_ccswitch") {
+		home := os.Getenv("CODEX_HOME")
+		if os.Getenv("CC_SWITCH_CODEX_API_KEY") != "fixture-codex-key" || home == "" ||
+			str(readMap(filepath.Join(home, "auth.json")), "OPENAI_API_KEY") != "fixture-codex-key" {
+			fmt.Fprintln(os.Stderr, "missing isolated provider configuration")
+			os.Exit(12)
+		}
+	}
 	if boolean(fixture, "result") {
 		writeJSON(output, M{"ready": true, "approved": true})
 	}
