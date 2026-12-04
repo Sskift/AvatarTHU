@@ -26,7 +26,7 @@ func TestHarnessChildHeadlessEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(exe, "-test.run=^TestHarnessChildHeadlessEnvironment$")
-	cmd.Env = append(modelEnv(), "AVATARTHU_ENV_CHECK=1")
+	cmd.Env = append(modelEnv("claude"), "AVATARTHU_ENV_CHECK=1")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("harness environment: %v\n%s", err, output)
 	}

@@ -4,6 +4,11 @@ if (location.protocol === 'avatarthu:' && location.hostname === 'workspace' && [
   contextBridge.exposeInMainWorld('avatarDesktop', Object.freeze({
     platform: process.platform,
     control: action => ipcRenderer.invoke('avatar:control', action),
+    ccSwitch: Object.freeze({
+      list: () => ipcRenderer.invoke('avatar:ccswitch-list'),
+      switchProvider: (tool, provider, current) => ipcRenderer.invoke('avatar:ccswitch-switch', tool, provider, current),
+      open: () => ipcRenderer.invoke('avatar:ccswitch-open')
+    }),
     reveal: place => ipcRenderer.invoke('avatar:reveal', place),
     reconnect: () => ipcRenderer.invoke('avatar:reconnect'),
     refresh: () => ipcRenderer.invoke('avatar:refresh'),

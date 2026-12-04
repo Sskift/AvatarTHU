@@ -276,6 +276,22 @@ avatarthu keepalive run
 
 `avatarthu menubar start|stop|status` 保留兼容。旧的 `avatarthu web` 现在也打开 App；`avatarthu edit 作业编号` 直接进入 App 内的报告编辑器。`--no-open` 仅用于旧入口与诊断兼容。
 
+### 同步和切换 CC Switch 供应商
+
+打开桌面 App 的「设置与状态 → CC Switch 供应商」，可以分别查看 Claude Code 和 Codex CLI 的当前供应商。页面打开时每 5 秒同步一次，切回窗口时也会刷新。只装了 CC Switch 桌面版时，可以点「打开 CC Switch」更换配置。
+
+要在 AvatarTHU 切换本机全局供应商，请安装与本机 CC Switch 数据库版本兼容的 CC Switch CLI，并让 `cc-switch` 命令可用。macOS 可用 `brew install cc-switch-cli`。选择供应商后点对应的「切换」，会更改本机该 CLI 的配置，跟随 CC Switch 的新会话随即使用。两个工具可以分别切换，CLI 继续使用自己的默认模型。[CC Switch CLI 安装说明](https://github.com/SaladDay/cc-switch-cli#installation)
+
+要给 AvatarTHU 单独指定服务商，展开同一区域的 **仅为 AvatarTHU 更换配置**，为 Claude 或 Codex 选择保存了 API Key 的直连配置。这种切换只需 CC Switch 桌面版。AvatarTHU 保存服务商 ID，每次启动主写、复审或问答进程时读取最新配置。密钥轮换会自动生效，固定项被删除时会提示重新选择。官方登录和代理路由可使用“跟随 CC Switch”。
+
+终端也支持同样的选择。先查看当前列表，再用输出里的实际 ID 替换示例中的 `campus`。
+
+```sh
+avatarthu ccswitch
+avatarthu ccswitch claude campus
+avatarthu ccswitch claude --follow
+```
+
 ## 分别选择主写与复审 harness
 
 ```sh
@@ -316,20 +332,6 @@ avatarthu configure --max-review-rounds 3
 主写和复审进程都设置 `AVATARTHU_HEADLESS=1`，后台只运行算法及命令行检查，不创建 Tkinter/Cocoa 窗口。需要验证界面事件时，先替换 Tkinter 模块并使用假控件检查状态；Mock 检查不算真实窗口验证。作业应把 `--test` 与 GUI 入口分开，在该环境变量下直接阻止 GUI 启动。已有真实截图可以复用，缺少的界面验证如实记录。
 
 交叉复审能发现遗漏和错误，但不等于数学、实验或程序正确性的保证。最终审阅和提交决定始终由本人作出。
-
-### CC Switch 服务商
-
-打开 **设置与状态 → CC Switch 服务商**。页面每 5 秒读取本机 CC Switch 的 Claude 和 Codex 配置，两个下拉框分别显示各自正在使用的服务商。默认跟随 CC Switch，包括官方登录和本地代理路由。选择一个直连 API Key 配置即可只为 AvatarTHU 固定服务商，从下一次启动主写、复审或作业问答时生效。
-
-固定配置后，AvatarTHU 只保存服务商 ID。每个新进程都从 CC Switch 读取最新配置，所以更名和密钥轮换会自动生效。固定项被删除时，任务会提示重新选择。需要官方账号或协议转换的配置，可在 CC Switch 中启用，再在 AvatarTHU 选择“跟随 CC Switch”。
-
-终端也可操作。先用第一条命令查看 `tools` 中对应服务商的 `id`，再用它替换示例中的 `campus`。
-
-```sh
-avatarthu ccswitch
-avatarthu ccswitch claude campus
-avatarthu ccswitch claude --follow
-```
 
 ## 飞书与审阅
 

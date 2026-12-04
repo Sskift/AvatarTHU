@@ -18,18 +18,6 @@ func (a *App) ccSwitchEnv(tool string, base []string) ([]string, func()) {
 		dirKey = "CODEX_HOME"
 	}
 	if id == "" {
-		// Follow the native files CC Switch updates, including a custom CLI home.
-		home, err := os.UserHomeDir()
-		var settings ccSwitchDevice
-		if err == nil && ccSwitchJSON(filepath.Join(home, ".cc-switch", "settings.json"), &settings) == nil {
-			dir := settings.ClaudeDir
-			if tool == "codex" {
-				dir = settings.CodexDir
-			}
-			if path := ccSwitchExpand(dir, home); filepath.IsAbs(path) {
-				base = append(slices.Clone(base), dirKey+"="+path)
-			}
-		}
 		return base, func() {}
 	}
 

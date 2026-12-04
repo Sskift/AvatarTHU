@@ -256,6 +256,22 @@ The toolbar has one **Sync courses** action. It immediately connects to Web Lear
 
 The settings view includes service controls, CLI health checks, school login, keepalive checks and failed-task recovery. `avatarthu menubar start|stop|status` remains supported. `avatarthu web` is a compatibility alias for opening the App; `avatarthu edit ID` opens its report editor. `--no-open` remains only for compatibility and diagnostics.
 
+### Sync and switch CC Switch providers
+
+Open **Settings → CC Switch providers** in the desktop app to see the active Claude Code and Codex CLI providers. The list refreshes every five seconds while visible and when the window regains focus. With just the CC Switch desktop app installed, use **Open CC Switch** to change providers.
+
+To change the computer-wide provider from AvatarTHU, install a CC Switch CLI version compatible with your local CC Switch database and make the `cc-switch` executable available. On macOS, use `brew install cc-switch-cli`. Select a provider and click **Switch** to update that CLI's configuration on this computer. New sessions that follow CC Switch use the selection. Each tool keeps its own default model. [CC Switch CLI installation](https://github.com/SaladDay/cc-switch-cli#installation)
+
+To choose a provider just for AvatarTHU, expand **仅为 AvatarTHU 更换配置** in the same panel and select a direct profile with a saved API key. The CC Switch desktop app is sufficient for this option. AvatarTHU saves the provider ID and loads its current settings for each new writer, reviewer or question process. Key rotation takes effect automatically. If the pinned provider is deleted, select another one or return to **跟随 CC Switch**. Use follow mode for official sign-in or proxy routing.
+
+To do the same from the terminal, list the providers and replace `campus` with the provider ID.
+
+```sh
+avatarthu ccswitch
+avatarthu ccswitch claude campus
+avatarthu ccswitch claude --follow
+```
+
 ## Choose writer and reviewer harnesses
 
 ```sh
@@ -292,20 +308,6 @@ Review distinguishes defects in the deliverables from execution-environment limi
 Writer and reviewer processes set `AVATARTHU_HEADLESS=1`. Background checks exercise algorithms and command-line paths without creating Tkinter or Cocoa windows. GUI event checks replace Tkinter modules before import and use stateful fake widgets; they do not count as real-window verification. Assignments should separate `--test` from GUI startup and refuse GUI startup under this environment variable. Existing genuine screenshots may be reused, with missing visual checks recorded honestly.
 
 Cross-review can catch omissions and mistakes, but it does not guarantee mathematical, experimental, or program correctness. You remain responsible for the final review and submission decision.
-
-### CC Switch providers
-
-Open **Settings → CC Switch 服务商**. The two selectors show the current Claude and Codex providers and refresh every five seconds while the page is visible. Both tools follow CC Switch by default, including official sign-in and local routing. Pick a direct API-key provider to use it for new AvatarTHU sessions. Writing, review and assignment questions all use this selection.
-
-AvatarTHU stores the provider ID and reads the profile again for each new process. Renaming the provider or rotating its key in CC Switch takes effect automatically. If a pinned provider is removed, select another or return to **跟随 CC Switch**. For official accounts or protocol conversion, activate the provider in CC Switch and use follow mode.
-
-To do the same from the terminal, list the providers and replace `campus` with an `id` under the corresponding tool.
-
-```sh
-avatarthu ccswitch
-avatarthu ccswitch claude campus
-avatarthu ccswitch claude --follow
-```
 
 ## Feishu and review
 

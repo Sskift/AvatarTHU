@@ -2,6 +2,7 @@ package app
 
 import (
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ncruces/go-sqlite3"
 	_ "github.com/ncruces/go-sqlite3/driver"
 	"github.com/pelletier/go-toml/v2"
 )
@@ -18,6 +20,7 @@ func ccSwitchFixture(t *testing.T) (*App, *sql.DB, string) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+	t.Setenv("CC_SWITCH_CONFIG_DIR", "")
 	t.Setenv("APPDATA", filepath.Join(home, "roaming"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "share"))
 	device, path := ccSwitchPaths()
@@ -149,7 +152,8 @@ func TestCCSwitchIsolatedSessionsAndRotation(t *testing.T) {
 	a.selectCCSwitch("codex", "")
 	custom := filepath.Join(t.TempDir(), "custom-home")
 	writeJSON(filepath.Join(device, "settings.json"), M{"codexConfigDir": custom})
-	follow, finish := a.ccSwitchEnv("codex", nil)
+	t.Setenv("CODEX_HOME", "")
+	follow, finish := a.ccSwitchEnv("codex", modelEnv("codex"))
 	defer finish()
 	if !slices.Contains(follow, "CODEX_HOME="+custom) {
 		t.Fatal("follow mode ignored the CC Switch CLI directory")
@@ -197,8 +201,8 @@ func TestCCSwitchCustomDatabaseDirectory(t *testing.T) {
 		t.Fatal("opening a native read-only path", err)
 	}
 	defer reader.Close()
-	if readOnly, ok := reader.ReadOnly("main"); !ok || !readOnly {
-		t.Fatal("provider database was opened for writing")
+	if err := reader.Exec("UPDATE providers SET name='changed' WHERE id='two'"); !errors.Is(err, sqlite3.READONLY) {
+		t.Fatalf("catalog connection accepted a write or returned the wrong error: %v", err)
 	}
 	if got := a.ccSwitchCatalog(); got.Message != "" || got.Tools["claude"].Current != "two" {
 		t.Fatal("custom catalog did not use the device-local current provider", got.Message)

@@ -186,7 +186,7 @@ func (a *App) probe(tool, path string) M {
 		return r
 	}
 	err := attempt(func() {
-		env, cleanup := a.ccSwitchEnv(tool, modelEnv())
+		env, cleanup := a.ccSwitchEnv(tool, modelEnv(tool))
 		defer cleanup()
 		out, se, e := captureEnv(a.Ctx, a.Root, 20*time.Second, env, path, "--version")
 		if e != nil {
@@ -198,14 +198,17 @@ func (a *App) probe(tool, path string) M {
 			args = []string{path, "auth", "status", "--json"}
 		}
 		out, se, e = captureEnv(a.Ctx, a.Root, 30*time.Second, env, args...)
-		if e != nil {
+		missingLogin := strings.Contains(strings.ToLower(string(out)+string(se)), "not logged in")
+		_, exited := e.(*exec.ExitError)
+		providerAuth := tool == "codex" && missingLogin && (e == nil || exited) && codexProviderAuth(env)
+		if e != nil && !providerAuth {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
 		if tool == "claude" {
 			m := parseMap(out)
 			ensure(boolean(m, "loggedIn"), "claude 尚未登录；请运行 claude 完成登录")
 		}
-		ensure(!strings.Contains(strings.ToLower(string(out)+string(se)), "not logged"), tool+" 尚未登录")
+		ensure(!missingLogin || providerAuth, tool+" 尚未登录")
 		args = []string{path, "--help"}
 		required := []string{"--safe-mode", "--no-session-persistence", "--json-schema"}
 		if tool == "codex" {
@@ -218,6 +221,9 @@ func (a *App) probe(tool, path string) M {
 			ensure(strings.Contains(string(out), flag), tool+" 版本不兼容，缺少 "+flag+"；请更新 CLI")
 		}
 		merge(r, M{"usable": true, "reason": "可启动，登录检查通过", "action": "实际执行中的额度、网络和权限错误会保存在作业状态中"})
+		if providerAuth {
+			r["reason"] = "已配置 Codex 供应商凭据，连接将在执行任务时验证"
+		}
 	})
 	if err != nil {
 		failure := failureFields(err)

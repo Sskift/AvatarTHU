@@ -32,8 +32,6 @@ type ccSwitchCatalog struct {
 type ccSwitchDevice struct {
 	CurrentClaude string `json:"currentProviderClaude"`
 	CurrentCodex  string `json:"currentProviderCodex"`
-	ClaudeDir     string `json:"claudeConfigDir"`
-	CodexDir      string `json:"codexConfigDir"`
 }
 
 func ccSwitchJSON(path string, dest any) error {
@@ -60,6 +58,9 @@ func ccSwitchExpand(path, home string) string {
 // CC Switch keeps device settings in ~/.cc-switch even when the database
 // moves. Its Tauri store records the database directory override.
 func ccSwitchPaths() (device, database string) {
+	if dir := os.Getenv("CC_SWITCH_CONFIG_DIR"); filepath.IsAbs(dir) {
+		return dir, filepath.Join(dir, "cc-switch.db")
+	}
 	home, err := os.UserHomeDir()
 	check(err)
 	device = filepath.Join(home, ".cc-switch")
