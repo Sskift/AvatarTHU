@@ -34,7 +34,7 @@ func ccSwitchFixture(t *testing.T) (*App, *sql.DB, string) {
 		check(err)
 	}
 	add("claude", "one", "Claude A", 1, M{"env": M{"ANTHROPIC_AUTH_TOKEN": "fixture-key-a"}})
-	add("claude", "two", "Claude B", 0, M{"env": M{"ANTHROPIC_API_KEY": "fixture-key-b", "ANTHROPIC_BASE_URL": "https://example.invalid", "PATH": "untrusted"}, "model": "user-default"})
+	add("claude", "two", "Claude B", 0, M{"env": M{"ANTHROPIC_API_KEY": "fixture-key-b", "ANTHROPIC_BASE_URL": "https://example.invalid", "PATH": "untrusted", "API_TIMEOUT_MS": 12000}, "model": "user-default"})
 	add("codex", "one", "Codex A", 1, M{"auth": M{"OPENAI_API_KEY": "fixture-codex-key"}, "config": "model_provider = 'campus'\nmodel = 'user-default'\n[model_providers.campus]\nname = 'Campus'\nbase_url = 'https://example.invalid/v1'\n"})
 	add("gemini", "other", "Other", 0, M{})
 	return testApp(t), db, device
@@ -88,6 +88,8 @@ func TestCCSwitchCatalogAndWorkspaceSelection(t *testing.T) {
 func TestCCSwitchIsolatedSessionsAndRotation(t *testing.T) {
 	a, db, device := ccSwitchFixture(t)
 	a.selectCCSwitch("claude", "two")
+	orphan := a.data("ccswitch-sessions", "codex-abandoned", "auth.json")
+	writeJSON(orphan, M{"OPENAI_API_KEY": "abandoned-fixture"})
 	base := []string{"PATH=system", "ANTHROPIC_AUTH_TOKEN=old", "ANTHROPIC_BASE_URL=old", "CLAUDE_CODE_OAUTH_TOKEN=old"}
 	env, cleanup := a.ccSwitchEnv("claude", base)
 	defer cleanup()
@@ -100,6 +102,11 @@ func TestCCSwitchIsolatedSessionsAndRotation(t *testing.T) {
 	check(err)
 	next, done := a.ccSwitchEnv("claude", base)
 	defer done()
+	live, err := filepath.Glob(a.data("ccswitch-sessions", "claude-*", ".active"))
+	check(err)
+	if len(live) != 2 || exists(orphan) {
+		t.Fatal("orphan cleanup touched a concurrent session or retained abandoned credentials")
+	}
 	if !slices.Contains(next, "ANTHROPIC_API_KEY=rotated") || slices.Contains(env, "ANTHROPIC_API_KEY=rotated") {
 		t.Fatal("external rotation did not apply to the next session")
 	}

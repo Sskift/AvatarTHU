@@ -165,12 +165,17 @@ func (a *App) ccSwitchCatalog() ccSwitchCatalog {
 }
 
 type ccSwitchProfile struct {
-	Env    map[string]string `json:"env"`
-	Model  json.RawMessage   `json:"model"`
-	Config string            `json:"config"`
+	Env    M               `json:"env"`
+	Model  json.RawMessage `json:"model"`
+	Config string          `json:"config"`
 	Auth   struct {
 		Key string `json:"OPENAI_API_KEY"`
 	} `json:"auth"`
+}
+
+func (p ccSwitchProfile) claudeEnv(key string) string {
+	value, _ := p.Env[key].(string)
+	return value
 }
 
 func ccSwitchFailure(tool, reason string) error {
@@ -208,7 +213,7 @@ func (a *App) ccSwitchProfile(tool, id string) ccSwitchProfile {
 	}
 	if tool == "claude" {
 		direct = direct && (info.APIFormat == "" || info.APIFormat == "anthropic") &&
-			(p.Env["ANTHROPIC_AUTH_TOKEN"] != "" || p.Env["ANTHROPIC_API_KEY"] != "")
+			(p.claudeEnv("ANTHROPIC_AUTH_TOKEN") != "" || p.claudeEnv("ANTHROPIC_API_KEY") != "")
 	} else {
 		direct = direct && (info.APIFormat == "" || info.APIFormat == "openai_responses" || info.APIFormat == "responses") &&
 			p.prepareCodexConfig()

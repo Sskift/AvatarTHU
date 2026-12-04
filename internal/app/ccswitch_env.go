@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/gofrs/flock"
 )
 
 // All model entry points, including the login probe, resolve the saved ID at
@@ -32,11 +34,7 @@ func (a *App) ccSwitchEnv(tool string, base []string) ([]string, func()) {
 	}
 
 	profile := a.ccSwitchProfile(tool, id)
-	parent := a.data("ccswitch-sessions")
-	mkdir(parent)
-	dir, err := os.MkdirTemp(parent, tool+"-")
-	check(err)
-	cleanup := func() { _ = os.RemoveAll(dir) }
+	dir, cleanup := a.ccSwitchSession(tool)
 	// Register cleanup here as well as at the caller so a partial write cannot
 	// leave an auth file behind.
 	ready := false
@@ -57,8 +55,9 @@ func (a *App) ccSwitchEnv(tool string, base []string) ([]string, func()) {
 	})
 	env = append(env, dirKey+"="+dir)
 	if tool == "claude" {
-		for key, value := range profile.Env {
-			if strings.HasPrefix(key, "ANTHROPIC_") && !strings.ContainsAny(key, "=\x00") && !strings.ContainsRune(value, '\x00') {
+		for key, raw := range profile.Env {
+			value, ok := raw.(string)
+			if ok && strings.HasPrefix(key, "ANTHROPIC_") && !strings.ContainsAny(key, "=\x00") && !strings.ContainsRune(value, '\x00') {
 				env = append(env, key+"="+value)
 			}
 		}
@@ -72,4 +71,35 @@ func (a *App) ccSwitchEnv(tool string, base []string) ([]string, func()) {
 	}
 	ready = true
 	return env, cleanup
+}
+
+// A killed process cannot remove its temporary credentials. A per-session
+// lock lets the next launch reclaim abandoned homes without removing the
+// configuration of a concurrent question, review, or health check.
+func (a *App) ccSwitchSession(tool string) (string, func()) {
+	defer a.lock("ccswitch-sessions", true)()
+	parent := a.data("ccswitch-sessions")
+	mkdir(parent)
+	entries, err := os.ReadDir(parent)
+	check(err)
+	for _, entry := range entries {
+		if !entry.IsDir() || !(strings.HasPrefix(entry.Name(), "claude-") || strings.HasPrefix(entry.Name(), "codex-")) {
+			continue
+		}
+		path := filepath.Join(parent, entry.Name())
+		lock := flock.New(filepath.Join(path, ".active"))
+		if acquired, err := lock.TryLock(); err == nil && acquired {
+			if lock.Unlock() == nil {
+				_ = os.RemoveAll(path)
+			}
+		}
+	}
+	dir, err := os.MkdirTemp(parent, tool+"-")
+	check(err)
+	unlock := fileLock(filepath.Join(dir, ".active"), true)
+	return dir, func() {
+		defer a.lock("ccswitch-sessions", true)()
+		unlock()
+		_ = os.RemoveAll(dir)
+	}
 }
