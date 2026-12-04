@@ -4,10 +4,12 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	_ "github.com/ncruces/go-sqlite3/driver"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -48,9 +50,10 @@ func TestCCSwitchCatalogAndWorkspaceSelection(t *testing.T) {
 	if before.Code != 200 || strings.Contains(before.Body.String(), "fixture-") || strings.Contains(before.Body.String(), "Other") {
 		t.Fatal("catalog exposed unrelated data or failed", before.Code)
 	}
-	groups := a.ccSwitchCatalog().Tools
+	catalog := a.ccSwitchCatalog()
+	groups := catalog.Tools
 	if groups["claude"].Current != "two" || groups["codex"].Current != "one" || len(groups["claude"].Providers) != 2 {
-		t.Fatal("incorrect current providers or catalog")
+		t.Fatalf("incorrect current providers or catalog: %+v / %+v (%s)", groups["claude"], groups["codex"], catalog.Message)
 	}
 	writeJSON(filepath.Join(device, "live-state.json"), M{"apps": M{"claude": M{"mode": "proxy", "proxy_route": "one"}}})
 	if a.ccSwitchCatalog().Tools["claude"].Current != "one" {
@@ -171,5 +174,33 @@ func TestCCSwitchCanReturnToFollowWithoutDatabase(t *testing.T) {
 	defer done()
 	if !slices.Equal(env, []string{"PATH=system"}) || exists(filepath.Join(device, "cc-switch.db")) {
 		t.Fatal("following without CC Switch changed the environment or created a database")
+	}
+}
+
+func TestCCSwitchCustomDatabaseDirectory(t *testing.T) {
+	a, writer, device := ccSwitchFixture(t)
+	check(writer.Close())
+	custom := filepath.Join(t.TempDir(), "cloud folder #1")
+	mkdir(custom)
+	dbPath := filepath.Join(custom, "cc-switch.db")
+	check(os.Rename(filepath.Join(device, "cc-switch.db"), dbPath))
+	store, err := os.UserConfigDir()
+	check(err)
+	if runtime.GOOS == "linux" {
+		store = os.Getenv("XDG_DATA_HOME")
+	}
+	writeJSON(filepath.Join(store, "com.ccswitch.desktop", "app_paths.json"), M{"app_config_dir_override": custom})
+	writeJSON(filepath.Join(device, "settings.json"), M{"currentProviderClaude": "two"})
+
+	reader, err := a.openCCSwitch(dbPath)
+	if err != nil {
+		t.Fatal("opening a native read-only path", err)
+	}
+	defer reader.Close()
+	if readOnly, ok := reader.ReadOnly("main"); !ok || !readOnly {
+		t.Fatal("provider database was opened for writing")
+	}
+	if got := a.ccSwitchCatalog(); got.Message != "" || got.Tools["claude"].Current != "two" {
+		t.Fatal("custom catalog did not use the device-local current provider", got.Message)
 	}
 }

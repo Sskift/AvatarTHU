@@ -1,16 +1,15 @@
 package app
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
-	_ "github.com/ncruces/go-sqlite3/driver"
+	"github.com/ncruces/go-sqlite3"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -87,16 +86,20 @@ func ccSwitchPaths() (device, database string) {
 	return device, filepath.Join(dir, "cc-switch.db")
 }
 
-func openCCSwitch(path string) (*sql.DB, error) {
+func (a *App) openCCSwitch(path string) (*sqlite3.Conn, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, err
 	}
-	p := filepath.ToSlash(path)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
+	db, err := sqlite3.OpenFlags(path, sqlite3.OPEN_READONLY)
+	if err != nil {
+		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro&_pragma=busy_timeout(1500)"}
-	return sql.Open("sqlite3", u.String())
+	db.SetInterrupt(a.Ctx)
+	if err := db.BusyTimeout(1500 * time.Millisecond); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
 }
 
 func (a *App) ccSwitchCatalog() ccSwitchCatalog {
@@ -107,7 +110,7 @@ func (a *App) ccSwitchCatalog() ccSwitchCatalog {
 	}
 	err := attempt(func() {
 		device, path := ccSwitchPaths()
-		db, err := openCCSwitch(path)
+		db, err := a.openCCSwitch(path)
 		check(err)
 		defer db.Close()
 
@@ -121,18 +124,15 @@ func (a *App) ccSwitchCatalog() ccSwitchCatalog {
 		}
 		check(ccSwitchJSON(filepath.Join(device, "live-state.json"), &live))
 		// The catalog query deliberately excludes credentials, endpoints and notes.
-		rows, err := db.QueryContext(a.Ctx, `SELECT app_type, id, name, is_current FROM providers
+		rows, _, err := db.Prepare(`SELECT app_type, id, name, is_current FROM providers
 			WHERE app_type IN ('claude', 'codex') ORDER BY app_type, sort_index IS NULL, sort_index, name, id`)
 		check(err)
 		defer rows.Close()
-		for rows.Next() {
-			var tool string
-			var provider ccSwitchProvider
-			var current bool
-			check(rows.Scan(&tool, &provider.ID, &provider.Name, &current))
-			group := catalog.Tools[tool]
+		for rows.Step() {
+			provider := ccSwitchProvider{ID: rows.ColumnText(1), Name: rows.ColumnText(2)}
+			group := catalog.Tools[rows.ColumnText(0)]
 			group.Providers = append(group.Providers, provider)
-			if current {
+			if rows.ColumnBool(3) {
 				group.Current = provider.ID
 			}
 		}
@@ -184,17 +184,26 @@ func ccSwitchFailure(tool, reason string) error {
 
 func (a *App) ccSwitchProfile(tool, id string) ccSwitchProfile {
 	_, path := ccSwitchPaths()
-	db, err := openCCSwitch(path)
+	db, err := a.openCCSwitch(path)
 	if err != nil {
 		panic(ccSwitchFailure(tool, "无法打开已选服务商的 CC Switch 配置库"))
 	}
 	defer db.Close()
-	var data, meta, category string
-	err = db.QueryRowContext(a.Ctx, `SELECT settings_config, COALESCE(NULLIF(meta, ''), '{}'), COALESCE(category, '')
-		FROM providers WHERE app_type = ? AND id = ?`, tool, id).Scan(&data, &meta, &category)
-	if errors.Is(err, sql.ErrNoRows) {
+	row, _, err := db.Prepare(`SELECT settings_config, COALESCE(NULLIF(meta, ''), '{}'), COALESCE(category, '')
+		FROM providers WHERE app_type = ? AND id = ?`)
+	if err != nil {
+		panic(ccSwitchFailure(tool, "无法读取已选的 CC Switch 服务商配置"))
+	}
+	defer row.Close()
+	check(row.BindText(1, tool))
+	check(row.BindText(2, id))
+	if !row.Step() {
+		if row.Err() != nil {
+			panic(ccSwitchFailure(tool, "无法读取已选的 CC Switch 服务商配置"))
+		}
 		panic(ccSwitchFailure(tool, "已选的 CC Switch 配置已移除"))
 	}
+	data, meta, category := row.ColumnText(0), row.ColumnText(1), row.ColumnText(2)
 	var p ccSwitchProfile
 	var info struct {
 		APIFormat    string `json:"apiFormat"`
@@ -203,7 +212,7 @@ func (a *App) ccSwitchProfile(tool, id string) ccSwitchProfile {
 			Source string `json:"source"`
 		} `json:"authBinding"`
 	}
-	if err != nil || json.Unmarshal([]byte(data), &p) != nil || json.Unmarshal([]byte(meta), &info) != nil {
+	if json.Unmarshal([]byte(data), &p) != nil || json.Unmarshal([]byte(meta), &info) != nil {
 		panic(ccSwitchFailure(tool, "无法读取已选的 CC Switch 服务商配置"))
 	}
 	direct := category != "official" && info.AuthBinding.Source != "managed_account"
