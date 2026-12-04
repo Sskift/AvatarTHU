@@ -2,8 +2,11 @@ package app
 
 import (
 	"encoding/json"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -49,12 +52,15 @@ func ccSwitchConfigDir(tool string) (string, string) {
 	return key, dir
 }
 
-// "codex login status" checks the official login store. Direct providers can
-// instead authenticate with the active provider's token or named environment key.
-func codexProviderAuth(env []string) bool {
+// "codex login status" only checks the official login store. Match Codex's
+// credential precedence for direct providers and allow a keyless local router.
+func codexUsesIndependentAuth(env []string) bool {
 	values := make(map[string]string, len(env))
 	for _, entry := range env {
 		key, value, _ := strings.Cut(entry, "=")
+		if runtime.GOOS == "windows" {
+			key = strings.ToUpper(key)
+		}
 		values[key] = value
 	}
 	dir := values["CODEX_HOME"]
@@ -75,6 +81,7 @@ func codexProviderAuth(env []string) bool {
 		Providers map[string]struct {
 			Token      string `toml:"experimental_bearer_token"`
 			EnvKey     string `toml:"env_key"`
+			BaseURL    string `toml:"base_url"`
 			OpenAIAuth bool   `toml:"requires_openai_auth"`
 		} `toml:"model_providers"`
 	}
@@ -93,11 +100,22 @@ func codexProviderAuth(env []string) bool {
 		}
 	}
 	p, ok := cfg.Providers[id]
-	if !ok || id == "" || id == "openai" || p.OpenAIAuth {
+	if !ok || id == "" || id == "openai" {
 		return false
 	}
 	if p.EnvKey != "" {
+		if runtime.GOOS == "windows" {
+			p.EnvKey = strings.ToUpper(p.EnvKey)
+		}
 		return strings.TrimSpace(values[p.EnvKey]) != ""
 	}
-	return strings.TrimSpace(p.Token) != ""
+	if strings.TrimSpace(p.Token) != "" {
+		return true
+	}
+	endpoint, err := url.Parse(p.BaseURL)
+	if p.OpenAIAuth || err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") {
+		return false
+	}
+	host := endpoint.Hostname()
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
 }

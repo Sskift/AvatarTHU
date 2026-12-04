@@ -44,12 +44,17 @@ func TestCodexPreflightUsesOnlyTheActiveProviderCredential(t *testing.T) {
 	const providers = `
 [model_providers.direct]
 experimental_bearer_token = "fake"
+requires_openai_auth = true
 [model_providers.from_env]
 env_key = "FIXTURE_KEY"
 [model_providers.absent]
 env_key = "MISSING_KEY"
 [model_providers.oauth]
 requires_openai_auth = true
+[model_providers.local]
+base_url = "http://127.0.0.1:15721/v1"
+[model_providers.remote]
+base_url = "https://example.invalid/v1"
 `
 	for _, tc := range []struct {
 		selection string
@@ -59,6 +64,8 @@ requires_openai_auth = true
 		{`model_provider = "from_env"`, true},
 		{`model_provider = "absent"`, false},
 		{`model_provider = "oauth"`, false},
+		{`model_provider = "local"`, true},
+		{`model_provider = "remote"`, false},
 		{`model_provider = "openai"`, false},
 		{"profile = 'review'\nmodel_provider = 'direct'\n[profiles.review]\nmodel_provider = 'oauth'", false},
 		{"# model_provider = 'direct'", false},
@@ -67,7 +74,7 @@ requires_openai_auth = true
 		if err := os.WriteFile(file, []byte(tc.selection+"\n"+providers), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if codexProviderAuth(env) != tc.want {
+		if codexUsesIndependentAuth(env) != tc.want {
 			t.Errorf("unexpected credential check for %q", tc.selection)
 		}
 	}

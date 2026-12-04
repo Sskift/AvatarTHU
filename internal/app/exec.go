@@ -199,7 +199,7 @@ func (a *App) probe(tool, path string) M {
 		out, se, e = captureEnv(a.Ctx, a.Root, 30*time.Second, env, args...)
 		missingLogin := strings.Contains(strings.ToLower(string(out)+string(se)), "not logged in")
 		_, exited := e.(*exec.ExitError)
-		providerAuth := tool == "codex" && missingLogin && (e == nil || exited) && codexProviderAuth(env)
+		providerAuth := tool == "codex" && missingLogin && (e == nil || exited) && codexUsesIndependentAuth(env)
 		if e != nil && !providerAuth {
 			panic(diagnosticError(tool, string(out)+string(se)+e.Error(), ""))
 		}
@@ -221,7 +221,7 @@ func (a *App) probe(tool, path string) M {
 		}
 		merge(r, M{"usable": true, "reason": "可启动，登录检查通过", "action": "实际执行中的额度、网络和权限错误会保存在作业状态中"})
 		if providerAuth {
-			r["reason"] = "已配置 Codex 供应商凭据，连接将在执行任务时验证"
+			r["reason"] = "已配置 Codex 供应商，连接将在执行任务时验证"
 		}
 	})
 	if err != nil {
