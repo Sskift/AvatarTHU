@@ -97,7 +97,7 @@ func (in graduationInput) audit() M {
 		warnings = append(warnings, "未定位该年级培养方案附件，按个人教务课组核对。")
 	}
 	for _, e := range in.Excerpts {
-		ensure((e.Source == "年级培养方案" || e.Source == "课程学分替代管理办法") && e.Page > 0 && len(e.Text) <= 6000, "文件摘录无效")
+		ensure((e.Source == "年级培养方案" || e.Source == "主修专业培养方案" || e.Source == "课程学分替代管理办法") && e.Page > 0 && len(e.Text) <= 6000, "文件摘录无效")
 	}
 	// Keep one record per course across multiple attempts, track memberships
 	// and cross-semester registrations. Credit is never inferred from the title.
@@ -214,6 +214,17 @@ func (in graduationInput) audit() M {
 		met := func(t tally) bool { return t.credits >= g.Required && t.count >= g.Count }
 		end := tally{got.credits + now.credits, got.count + now.count}
 		final := tally{end.credits + later.credits, end.count + later.count}
+		var critical []string
+		if met(end) && !met(got) {
+			for _, c := range items {
+				if c["state"] != "本学期" {
+					continue
+				}
+				if !met(tally{end.credits - credits[str(c, "code")], end.count - 1}) {
+					critical = append(critical, str(c, "name"))
+				}
+			}
+		}
 		for _, code := range slices.Sorted(maps.Keys(members)) {
 			c, ok := passed[code]
 			if !ok {
@@ -258,7 +269,7 @@ func (in graduationInput) audit() M {
 			}
 		}
 		groups = append(groups, M{"name": g.Name, "required": g.Required, "recorded": g.Recorded, "count": g.Count, "earned": got.credits, "completed": got.count,
-			"end": end.credits, "end_count": end.count, "final": final.credits, "final_count": final.count, "status": state, "courses": items})
+			"end": end.credits, "end_count": end.count, "final": final.credits, "final_count": final.count, "status": state, "courses": items, "critical": critical})
 	}
 	if base != in.Recorded {
 		warnings = append(warnings, fmt.Sprintf("课表明细去重为 %g 学分，方案页显示 %g，合计需复核。", base, in.Recorded))

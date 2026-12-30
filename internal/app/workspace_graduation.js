@@ -5,7 +5,7 @@ let graduationTimer, graduationBusy='', graduationVersion=0;
 function graduationGroupRow(g){
  const courses=(g.courses||[]).map(c=>'<li>'+esc(c.name)+' <small>'+esc(c.code)+' · '+esc(c.credits)+' 学分 · '+esc(c.state)+'</small></li>').join('');
  const name=courses?'<details><summary>'+esc(g.name)+'</summary><ul>'+courses+'</ul></details>':esc(g.name);
- const status=badge(esc(g.status),g.status==='已达标'?'good':g.status==='缺口'?'bad':g.status.includes('待')?'warn':'');
+ const status=badge(g.status,g.status==='已达标'?'good':g.status==='缺口'?'bad':g.status.includes('待')?'warn':'');
  const need=g.count?' · '+g.count+' 门':'';
  return '<tr><th scope="row">'+name+'</th><td>'+esc(g.required+need)+'</td><td>'+esc(g.earned+(g.count?' · '+g.completed+' 门':''))+
   '</td><td>'+esc(g.end+(g.count?' · '+g.end_count+' 门':''))+'</td><td>'+status+'</td></tr>';
@@ -23,6 +23,7 @@ function graduationResults(a){
   (r.impacts||[]).map(g=>'<p>若转出，期末「'+esc(g.name)+'」剩 '+esc(g.remaining)+' / '+esc(g.required)+' 学分'+
   (g.min_count?'，'+esc(g.count)+' / '+esc(g.min_count)+' 门':'')+'，'+(g.met?'仍达标':'将有缺口')+'。</p>').join('')+'</div>').join('');
  const warnings=(a.warnings||[]).map(w=>'<li>'+esc(w)+'</li>').join('');
+ const critical=a.groups.filter(g=>g.critical?.length).map(g=>'<li>'+esc(g.name)+' · '+esc(g.critical.join('、'))+'</li>').join('');
  const links=(a.sources||[]).filter(s=>safeLink(s.url)).map(s=>'<a target="_blank" rel="noreferrer" href="'+safeLink(s.url)+'">'+esc(s.name)+' ↗</a>').join('');
  const excerpts=(a.excerpts||[]).map(e=>'<details><summary>'+esc(e.source)+' · 预览第 '+esc(e.page)+' 页</summary><p>'+esc(e.text)+'</p></details>').join('');
  const table=groups=>'<div class="grad-table"><table><thead><tr><th>课组与课程</th><th>要求</th><th>已修</th><th>期末预计</th><th>判断</th></tr></thead><tbody>'+groups.map(graduationGroupRow).join('')+'</tbody></table></div>';
@@ -30,6 +31,7 @@ function graduationResults(a){
  return '<section class="panel"><div class="grad-heading"><h2>'+esc(heading)+'</h2>'+badge('要求 '+esc(a.required)+' 学分')+'</div>'+
   '<div class="grad-metrics">'+metrics.map(([name,v])=>'<div><span>'+name+'</span><strong>'+esc(v)+'</strong></div>').join('')+'</div>'+
   '<p class="quiet">假设本学期普通课全部通过。论文另计 '+esc(a.thesis)+' 学分，跨组课程只计一次总学分。独立体测与最终毕业资格仍需学校审核。</p>'+
+  (critical?'<h3>以下课程若未通过，对应课组期末仍有缺口</h3><ul>'+critical+'</ul>':'')+
   (a.rule?'<p class="quiet">'+esc(a.rule)+'</p>':'')+(warnings?'<ul class="grad-warning">'+warnings+'</ul>':'')+'</section>'+
   (issues.length?'<section class="panel"><h2>需要跟进</h2>'+table(issues)+alternatives+'</section>':'')+
   '<section class="panel"><h2>其余课组</h2>'+table(rest)+'</section>'+

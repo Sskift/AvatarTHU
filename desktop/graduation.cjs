@@ -37,8 +37,8 @@ function amount(value, optional = false) {
 }
 function result(value) {
   const grade = clean(value).toUpperCase();
-  if (grade === 'EX') return 'exempt';
-  if (/^(?:[ABCD][+-]?|P|通过|合格|免修|及格|优|良|中)$/.test(grade) ||
+  if (grade === 'EX' || grade === '免修') return 'exempt';
+  if (/^(?:[ABCD][+-]?|P|通过|合格|及格|优|良|中)$/.test(grade) ||
       (/^\d+(?:\.\d+)?$/.test(grade) && Number(grade) >= 60 && Number(grade) <= 100)) return 'passed';
   return grade === '选课' ? 'selected' : 'missing';
 }
@@ -184,8 +184,10 @@ function previewPage(number, documentText) {
   if (!page) return null;
   page.scrollIntoView({block:'center'});
   if (documentText) {
-    const text = page.innerText.replace(/\s+/g,'');
-    return text || page.querySelector('canvas') && page.dataset.loaded ? {text,count:pages.length} : null;
+    const lines = page.innerText.split(/\n/).map(s=>s.replace(/\s+/g,'')).filter(Boolean);
+    if (!lines.length) return null;
+    const folio = [lines.at(-1),lines[0]].find(line=>/^[—-]?\d{1,3}[—-]?$/.test(line));
+    return {text:lines.join(''),count:pages.length,printed:folio ? Number(folio.replace(/\D/g,'')) : 0};
   }
   const lines = new Map();
   for (const el of page.querySelectorAll('div,span')) {
@@ -213,10 +215,11 @@ function parseRelations(pages, skipped = []) {
 async function replacements(web, data) {
   const p=await page(web,routes.replacements,'课程替代关系');
   const files=p.links.filter(([name,url])=>/^课程替代关系.*\.xlsx$/i.test(clean(name))&&fileID(url));
-  const [name,url]=files.sort((a,b)=>b[0].localeCompare(a[0]))[0] || [];
+  const version=s=>clean(s).match(/\d{8}/)?.[0] || '';
+  const [name,url]=files.sort((a,b)=>version(b[0]).localeCompare(version(a[0])))[0] || [];
   if (!url) throw new Error('替代表附件不可用');
   data.relationID=fileID(url);
-  data.relationDate=name.match(/\d{8}/)?.[0] || '';
+  data.relationDate=version(name);
   data.policyID=fileID(p.links.find(([s])=>s.includes('本科课程学分替代的管理办法'))?.[1]);
   await visit(web,info+'wj/openNewWindow?fileId='+data.relationID);
   const pages=[];
@@ -231,20 +234,69 @@ async function replacements(web, data) {
   data.relations=parseRelations(pages,skipped);
   if (skipped.length) data.missing.push('替代表第 '+[...new Set(skipped)].join('、')+' 页存在未能解析的行，请核实原件。');
 }
-// An attachment link alone provides no evidence of a rule. Limit extraction
-// to the general requirements and policy, with the actual preview page number.
+// Printed folios and PDF preview numbers can differ because of front matter.
+// Directory hits only suggest pages to read. Always verify the actual title.
+function programmePages(pages, school, major, count) {
+  const offsets=new Map();
+  const starts=new Set();
+  for (const [page,p] of pages) {
+    const offset=page-p.printed;
+    if (p.printed && offset>=0 && offset<=10) offsets.set(offset,1+(offsets.get(offset)||0));
+    for (const name of [major,school]) {
+      for (const suffix of p.text.split(clean(name)).slice(1)) {
+        const m=suffix.match(/^(?:专业|本科|培养方案|教学计划|[.．·…⋯_—-])*(\d{1,3})(?!\d)/);
+        if (m && Number(m[1])>0) starts.add(Number(m[1]));
+      }
+    }
+  }
+  const deltas=[...offsets].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).map(([d])=>d);
+  // Some previews omit the printed folio. Bound the search to the first few
+  // pages around an actual directory entry; never scan an entire handbook.
+  const candidates=new Set();
+  for (const delta of new Set([...deltas,0,1,2,3,4,5,6,7,8])) {
+    for (const start of starts) if (start+delta<=count) candidates.add(start+delta);
+  }
+  return [...candidates].slice(0,12);
+}
+function programmeExcerpt(text, school, major) {
+  const title=text.slice(0,180);
+  const pos=title.indexOf(clean(major));
+  if (pos<0 || !/培养方案|培养目标|毕业要求/.test(title) || /目录|(?:[.．·…⋯]){3,}/.test(title)) return '';
+  if (!title.includes(clean(school)) && (title.slice(0,pos).includes('学院') || !/^(专业)?(本科)?培养方案/.test(title.slice(pos+clean(major).length)))) return '';
+  const marker=text.search(/毕业要求|毕业学分|最低学分|基本要求|课程设置|学分要求|学分构成|总学分/);
+  if (marker<0 || !text.includes('学分')) return '';
+  return text.slice(0,Math.min(marker,80))+(marker>80?'…':'')+text.slice(marker,marker+1100);
+}
+async function programme(web, data, pages, count) {
+  for (const page of programmePages(pages,data.school,data.major,count)) {
+    const p=pages.get(page) || await until(()=>inspect(web,previewPage,page,true),2000).catch(()=>null);
+    const text=p && programmeExcerpt(p.text,data.school,data.major);
+    if (text) {
+      data.excerpts.push({source:'主修专业培养方案',page,text});
+      return;
+    }
+  }
+  data.missing.push('未从年级手册核实主修专业的学分条款，专业要求以个人方案和课组目录为准。');
+}
+// An attachment link alone provides no evidence of a rule. Keep only
+// relevant excerpts and the actual preview page number.
 async function excerpts(web, data, id, source, limit, pattern) {
   if (!id) throw new Error('无文件');
   await visit(web,info+'wj/openNewWindow?fileId='+id);
-  const before=data.excerpts.length;
+  const before=data.excerpts.length, pages=new Map();
+  let count=0;
   for (let i=1;i<=limit;i++) {
     const p=await until(()=>inspect(web,previewPage,i,true),i===1?12000:2200).catch(()=>null);
     if (!p) continue;
+    pages.set(i,p);
+    count=p.count;
     limit=Math.min(p.count,limit);
     const selected=p.text.split(/(?<=[。！？])/u).filter(line=>pattern.test(line) && line.length<=550);
     if (selected.length) data.excerpts.push({source,page:i,text:selected.join('').slice(0,1400)});
   }
-  if (data.excerpts.length===before) throw new Error('未读取到条款');
+  const found=data.excerpts.length>before;
+  if (source==='年级培养方案') await programme(web,data,pages,count);
+  if (!found) throw new Error('未读取到条款');
 }
 const emptyPage = {text:'',links:[],rows:[]};
 async function collect(web) {
@@ -274,6 +326,9 @@ async function collect(web) {
     await visit(web,school+'jhBks.vjhBksPyfakzbBs.do?m=pyfakzFrame&fajhh='+data.planID+'&theModule=pyfa');
     const detail=await until(()=>inspect(web,readCatalog),45000);
     data.catalog=catalogue(detail.rows); data.rule=detail.rule;
+    for (const g of data.groups) {
+      if (!g.met && !g.courses.length && !data.catalog[g.name]) missing.push('未在主修课程目录定位「'+g.name+'」，请核实该课组可选课。');
+    }
   });
   await optional('年级培养方案',async()=>{
     const p=await page(web,routes.handbook,'培养方案.pdf');
@@ -324,4 +379,4 @@ function graduationReader({BrowserWindow,session}) {
     return pending;
   };
 }
-module.exports={graduationReader,campus,fileID,profile,completion,transcript,catalogue,semester,parseRelations,collect,routes};
+module.exports={graduationReader,campus,fileID,profile,completion,transcript,catalogue,semester,parseRelations,programmePages,programmeExcerpt,collect,routes};

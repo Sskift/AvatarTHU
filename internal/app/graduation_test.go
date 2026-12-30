@@ -42,6 +42,9 @@ func TestGraduationStagesAndTransfer(t *testing.T) {
 		t.Fatal(got)
 	}
 	groups := objects(got["groups"])
+	if str(groups[0], "status") != "本学期通过后达标" || string(jsonBytes(groups[0]["critical"])) != `["丁课"]` {
+		t.Fatal("failed to identify critical enrolment", groups[0])
+	}
 	want := []string{"本学期通过后达标", "替代待认定", "待同步", "已达标", "已达标", "论文通过后达标", "缺口"}
 	if len(groups) != len(want) {
 		t.Fatal(groups)

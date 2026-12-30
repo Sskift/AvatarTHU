@@ -19,7 +19,7 @@ Electron 主进程只接受固定动作，用单独的 `persist:graduation` 会�
 | 全部成绩 | `cj.cjCjbAll.do` 的 `bks_yxkccj` | 在内存比对学号，过滤未通过成绩，将免修单列 |
 | 一级课表 | `portal3rd.do` 的 `bks_yjkbSearch` | 读取上课链接和没有排课时间的课程行 |
 | 主修课组目录 | `jhBks.vjhBksPyfakzbBs.do` 的 `pyfakzFrame` | 用上述方案号读取 right、top 子页面，按课组和课号索引可选课 |
-| [历年培养方案](https://info.tsinghua.edu.cn/f/info/xxfb_fg/xnzx/template/detail?xxid=3428ae959bf3420e8b2d12ca428d5c75) | 按年级匹配培养方案 PDF | 从预览前 10 页摘取通用条款。专业要求以个人方案和教务课组目录为准，程序没有逐页核读全校专业手册 |
+| [历年培养方案](https://info.tsinghua.edu.cn/f/info/xxfb_fg/xnzx/template/detail?xxid=3428ae959bf3420e8b2d12ca428d5c75) | 按年级匹配培养方案 PDF | 从预览前 10 页查通用条款和目录，结合印刷页码定位专业。最多核看 12 个候选页，只摘录能够匹配主修标题和学分要求的页面。未匹配时提示人工复核，按个人方案和教务课组目录核算 |
 | [教务处替代流程](https://info.tsinghua.edu.cn/f/info/xxfb_fg/xnzx/template/detail?xxid=8424048dab8cc3bdca674ec7d272dcec) | 在通知中选择新版课程替代关系 XLSX 和管理办法 | 按表格预览中的行位置读取「实际所修 → 被替代课程」，保存预览页码。从管理办法前 4 页提取相关条款 |
 
 附件使用校内 `/f/wj/openNewWindow?fileId=...` 的公开入口，不保存认证跳转地址。扫描件、缺少文本层、复杂合并行、非八位数字课号等可能需要人工查原表。无匹配结果不能证明学校一定不予认定。

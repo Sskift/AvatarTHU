@@ -23,7 +23,8 @@ const docs = {
   [routes.handbook]:link(info+'H-1','2024级培养方案.pdf'),
   [routes.replacements]:link(info+'T-1','课程替代关系20270101.xlsx')+link(info+'P-1','本科课程学分替代的管理办法.pdf'),
   [info+'T-1']:preview(['实际所修 被替代课程','<span>71000001甲课2</span><span>72000001甲课2</span>']),
-  [info+'H-1']:preview(['通识选修测试。']),
+  [info+'H-1']:preview(['目录 测试学院……2','通识选修测试。'])+
+    '<div data-page-number="2" style="width:500px">测试学院测试专业本科培养方案。毕业要求为5学分。</div>',
   [info+'P-1']:preview(['替代申请测试。'])
 };
 module.exports={head,grades,docs:Object.fromEntries(Object.entries(docs).map(([k,v])=>[new URL(k).href,'<!doctype html><meta charset="utf-8">'+v]))};

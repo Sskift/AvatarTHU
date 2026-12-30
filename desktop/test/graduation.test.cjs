@@ -73,3 +73,16 @@ test('substitution evidence is directional, keeps page numbers and never joins s
   assert.deepEqual(skipped,[2,2]);
   assert.throws(()=>reader.parseRelations([['old']]),/表头/);
 });
+
+test('handbook uses printed offsets only to locate a candidate, then checks the major and actual rules',()=>{
+  const pages=new Map([[1,{text:'目录测试学院……103其他学院……111'}],[6,{text:'课程说明',printed:1}],[7,{text:'说明',printed:2}]]);
+  const hits=reader.programmePages(pages,'测试学院','测试专业',202);
+  assert.equal(hits[0],108);
+  assert.deepEqual(reader.programmePages(pages,'其他院系','另一专业',202),[]);
+  const excerpt=text=>reader.programmeExcerpt(text,'测试学院','测试专业');
+  assert.match(excerpt('测试学院测试专业本科培养方案。毕业要求为5学分。'),/5学分/);
+  assert.equal(excerpt('目录测试学院测试专业本科培养方案……103毕业要求为5学分。'),'');
+  assert.equal(excerpt('其他学院测试专业本科培养方案。毕业要求为5学分。'),'');
+  assert.equal(excerpt('测试学院另一专业本科培养方案。毕业要求为5学分。'),'');
+  assert.equal(excerpt('测试学院测试专业本科培养方案。培养目标。'),'');
+});
