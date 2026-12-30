@@ -384,3 +384,27 @@ body:has(#review-desk:not([data-pane=delivery])) #toggle-tree {display:none}
  .reading-layout {gap:14px}
  .change-pair {grid-template-columns:minmax(0,1fr)}
 }
+
+.graduation {display:grid;gap:18px;max-width:1160px}
+.graduation > * {min-width:0}
+.grad-heading,.grad-sources {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.graduation .panel > :not(:first-child) {margin-top:10px}
+.grad-metrics {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.grad-metrics span {color:var(--muted);font-size:13px}
+.grad-metrics strong {display:block;font-size:27px;font-weight:600;font-variant-numeric:tabular-nums}
+.grad-warning {padding:10px 12px 10px 29px;background:#fcf6eb;color:var(--amber);border-radius:6px;font-size:13px}
+.grad-table {overflow:auto}
+.grad-table table {width:100%;border-collapse:collapse;font-size:13px;text-align:left;font-variant-numeric:tabular-nums}
+.grad-table th,.grad-table td {padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap;font-weight:400}
+.grad-table th:first-child {width:36%;white-space:normal;font-weight:550}
+.grad-table thead th {color:var(--muted)}
+.grad-table ul {padding-left:12px;list-style:none;font-weight:400}
+.grad-table li {padding:4px 0}
+.grad-table small {display:block}
+.graduation summary {cursor:pointer;color:var(--purple)}
+.grad-relation {padding:12px 16px;background:var(--pale);border-radius:7px;overflow-wrap:anywhere}
+.grad-sources {justify-content:start;gap:8px 22px}
+.grad-sources a {color:var(--purple);font-size:13px}
+.grad-sources a:hover {text-decoration:underline}
+.grad-answer {white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere}
+@media(max-width:720px){.grad-metrics{grid-template-columns:repeat(2,1fr)}}

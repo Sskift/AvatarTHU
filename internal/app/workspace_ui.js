@@ -448,7 +448,7 @@ async function renderRoute(){
  if(params.get('task')&&!params.get('view')){location.replace('/editor'+location.hash);return;}
  currentView=params.get('view')||'overview';currentID=params.get('id')||'';directoryPath=params.get('path')||'';
  if(currentView!=='files')directoryBusy(false);
- const titles={overview:'作业审阅',courses:'我的课程',course:'课程',files:'文件',artifacts:'作业审阅',task:'作业',settings:'设置与状态'};
+ const titles={overview:'作业审阅',courses:'我的课程',course:'课程',files:'文件',artifacts:'作业审阅',task:'作业',graduation:'毕业核对',settings:'设置与状态'};
  if(!titles[currentView])currentView='overview';
  const section=currentView==='course'?'courses':['task','artifacts'].includes(currentView)?'overview':currentView;
  queueFilter=currentView==='artifacts'?'delivered':params.get('filter')==='all'?'all':'current';
@@ -465,7 +465,8 @@ async function renderRoute(){
   if(['overview','artifacts'].includes(currentView))renderOverview();
   else if(currentView==='courses'){
    $('content').innerHTML='<div class="filters"><input type="search" id="course-search" placeholder="搜索课程" aria-label="搜索课程"><select id="semester-filter" aria-label="筛选学期"><option value="">全部学期</option>'+[...new Set(overview.courses.map(c=>c.semester))].map(s=>'<option>'+esc(s)+'</option>').join('')+'</select></div><div class="grid" id="course-results"></div>';renderCourseResults();
-  }else if(currentView==='settings')renderSettings(overview.health);
+  }else if(currentView==='graduation')await showGraduation();
+  else if(currentView==='settings')renderSettings(overview.health);
   else if(currentView==='files'){
    if(!$('directory-results')){
     directoryData=null;directoryShownKey=null;$('content').innerHTML=directoryShell();
@@ -492,7 +493,7 @@ async function updateVisibleState(changed,force){
   if(!settingsDirty){const form=$('settings-form');if(form)for(const key of ['writer','reviewer','poll_hours'])form.elements[key].value=overview.health[key];}
   return;
  }
- if(!changed&&!force)return;
+ if(view==='graduation'||(!changed&&!force))return;
  if(['overview','artifacts'].includes(view)){renderOverview();return;}
  if(view==='courses'){renderCourseResults();return;}
  if(view==='files'){await loadDirectory(++renderID);return;}

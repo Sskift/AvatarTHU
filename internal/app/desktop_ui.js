@@ -3,6 +3,7 @@ if (window.avatarDesktop) {
   document.documentElement.dataset.desktop = window.avatarDesktop.platform;
   const drag = document.createElement('div'); drag.className = 'desktop-titlebar'; drag.setAttribute('aria-hidden', 'true'); document.body.prepend(drag);
   const paths = {
+    graduation: '<path d="M2 9 12 4l10 5-10 5L2 9ZM6 11v6q6 5 12 0v-6M22 9v7"/>',
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     courses: '<path d="M12 5v16M3 4c4-1 7 0 9 2 2-2 5-3 9-2v15c-4-1-7 0-9 2-2-2-5-3-9-2Z"/>',
     files: '<path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 9h18"/>',

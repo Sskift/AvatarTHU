@@ -8,6 +8,7 @@ const {execFile} = require('node:child_process');
 const {promisify} = require('node:util');
 const run = promisify(execFile);
 const bridge = require('./bridge.cjs');
+const {graduationReader} = require('./graduation.cjs');
 const {createCCSwitch} = require('./ccswitch.cjs');
 const {watchState} = require('./state.cjs');
 const arg = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : '';
@@ -106,6 +107,7 @@ function trayMenu() {
     ...attention.slice(0, 6).map(t => ({label: t.title, click: () => show('/#' + new URLSearchParams({view: 'task', id: t.id}))})),
     ...(attention.length ? [{type: 'separator'}] : []),
     {label: '课程', click: () => show('/#view=courses')},
+    {label: '毕业核对', click: () => show('/#view=graduation')},
     {label: '设置与状态', click: () => show('/#view=settings')},
     {type: 'separator'},
     {label: '退出 AvatarTHU', sublabel: '课程后台继续运行', click: () => app.quit()}
@@ -182,7 +184,7 @@ if (!app.requestSingleInstanceLock({route: lastRoute, hidden: process.argv.inclu
     protocol.handle('avatarthu', async request => {
       if (!bridge.internalURL(request.url) || !['GET', 'POST', 'HEAD'].includes(request.method)) return new Response('Forbidden', {status: 403});
       const url = new URL(request.url);
-      const uiFiles = {'/': 'workspace_ui.html', '/workspace.js': 'workspace_ui.js', '/workspace-files.js': 'workspace_files.js', '/workspace-review.js': 'workspace_review.js', '/workspace.css': 'workspace_ui.css', '/editor': 'editor_ui.html', '/editor.js': 'editor_ui.js', '/editor.css': 'editor_ui.css', '/desktop.js': 'desktop_ui.js', '/desktop.css': 'desktop_ui.css'};
+      const uiFiles = {'/': 'workspace_ui.html', '/workspace.js': 'workspace_ui.js', '/workspace-files.js': 'workspace_files.js', '/workspace-review.js': 'workspace_review.js', '/workspace-graduation.js': 'workspace_graduation.js', '/workspace.css': 'workspace_ui.css', '/editor': 'editor_ui.html', '/editor.js': 'editor_ui.js', '/editor.css': 'editor_ui.css', '/desktop.js': 'desktop_ui.js', '/desktop.css': 'desktop_ui.css'};
       if (uiFiles[url.pathname] && request.method === 'GET') {
         const file = uiFiles[url.pathname], directory = app.isPackaged ? path.join(process.resourcesPath, 'ui') : path.join(__dirname, '../internal/app');
         return new Response(await fs.readFile(path.join(directory, file)), {headers: {
@@ -209,6 +211,19 @@ if (!app.requestSingleInstanceLock({route: lastRoute, hidden: process.argv.inclu
         if (['/', '/editor'].includes(url.pathname)) return Response.redirect(bridge.origin + '/offline');
         return new Response(JSON.stringify({error: '暂时连不上后台，请在设置中启动或重连。'}), {status: 503, headers: {'Content-Type': 'application/json'}});
       }
+    });
+    let readGraduation;
+    ipcMain.handle('avatar:graduation', async (event, action) => {
+      validateSender(event);
+      readGraduation ??= graduationReader({BrowserWindow, session});
+      const data = await readGraduation(action);
+      if (action !== 'collect') return;
+      const res = await bridge.backend(root, '/api/workspace/graduation', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || '本机核算失败。');
+      return result;
     });
     ipcMain.handle('avatar:control', (event, action) => { validateSender(event); return control(action); });
     ipcMain.handle('avatar:ccswitch-list', event => { validateSender(event); return ccSwitch.list(); });

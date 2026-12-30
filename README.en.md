@@ -256,6 +256,10 @@ The toolbar has one **Sync courses** action. It immediately connects to Web Lear
 
 The settings view includes service controls, CLI health checks, school login, keepalive checks and failed-task recovery. `avatarthu menubar start|stop|status` remains supported. `avatarthu web` is a compatibility alias for opening the App; `avatarthu edit ID` opens its report editor. `--no-open` remains only for compatibility and diagnostics.
 
+### Check undergraduate degree requirements
+
+Open **毕业核对** or run `avatarthu app --view graduation`. After signing in to Web Learning, the registrar and info in the separate campus window, run a background check. The workspace compares programme groups, passed courses, current enrolments and published substitution rules. It shows current credits, term and thesis projections, and cases requiring approval. Only **生成并复审** shares the course evidence with the configured writer and independent reviewer. See the [data sources and local API](docs/graduation.md) in Chinese.
+
 ### Sync and switch CC Switch providers
 
 Open **Settings → CC Switch providers** in the desktop app to see the active Claude Code and Codex CLI providers. The list refreshes every five seconds while visible and when the window regains focus. With just the CC Switch desktop app installed, use **Open CC Switch** to change providers.

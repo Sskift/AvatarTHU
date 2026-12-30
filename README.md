@@ -276,6 +276,12 @@ avatarthu keepalive run
 
 `avatarthu menubar start|stop|status` 保留兼容。旧的 `avatarthu web` 现在也打开 App；`avatarthu edit 作业编号` 直接进入 App 内的报告编辑器。`--no-open` 仅用于旧入口与诊断兼容。
 
+### 核对本科毕业要求
+
+打开「毕业核对」或运行 `avatarthu app --view graduation`。首次在独立校园窗口登录教务和 info 后，点「核对毕业要求」即可在后台读取主修方案、成绩单、课表和教务处替代表。工作台分开显示学校已记、已修、期末和论文通过后的学分，标出各课组缺口及需要学校确认的替代关系。
+
+点「生成并复审」才会将课程和核算依据交给所选的主写与复审执行器。详见[数据来源、登录步骤与本机接口](docs/graduation.md)。
+
 ### 同步和切换 CC Switch 供应商
 
 打开桌面 App 的「设置与状态 → CC Switch 供应商」，可以分别查看 Claude Code 和 Codex CLI 的当前供应商。页面打开时每 5 秒同步一次，切回窗口时也会刷新。只装了 CC Switch 桌面版时，可以点「打开 CC Switch」更换配置。

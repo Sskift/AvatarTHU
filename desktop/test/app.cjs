@@ -89,7 +89,8 @@ const {DatabaseSync} = require('node:sqlite');
       comments:[{artifact:'report.pdf',location:'第 1 页',issue:'图中两处峰值与记录一致。'},{artifact:'analysis.zip',location:'src/main.go',issue:'空输入没有提示。',suggestion:'说明可用的输入格式。'}]}],
     revisions: [{revision:published,files:[report,project],submission:bundleFor(published)}], attachments: [promptArchive]});
   const ui = path.resolve(__dirname, '../../internal/app');
-  const files = {'/': 'workspace_ui.html', '/workspace.js': 'workspace_ui.js', '/workspace-files.js': 'workspace_files.js', '/workspace-review.js': 'workspace_review.js', '/workspace.css': 'workspace_ui.css', '/desktop.js': 'desktop_ui.js', '/desktop.css': 'desktop_ui.css', '/editor': 'editor_ui.html', '/editor.js': 'editor_ui.js', '/editor.css': 'editor_ui.css'};
+  let graduation = {}, academicData;
+  const files = {'/': 'workspace_ui.html', '/workspace.js': 'workspace_ui.js', '/workspace-files.js': 'workspace_files.js', '/workspace-review.js': 'workspace_review.js', '/workspace-graduation.js': 'workspace_graduation.js', '/workspace.css': 'workspace_ui.css', '/desktop.js': 'desktop_ui.js', '/desktop.css': 'desktop_ui.css', '/editor': 'editor_ui.html', '/editor.js': 'editor_ui.js', '/editor.css': 'editor_ui.css'};
   const server = http.createServer(async (req, res) => {
     try {
       if (offline) { req.socket.destroy(); return; }
@@ -118,6 +119,21 @@ const {DatabaseSync} = require('node:sqlite');
         return json(overview);
       }
       if (url.pathname === '/api/workspace/health') return json(health);
+      if (url.pathname === '/api/workspace/graduation') {
+        if (req.method === 'POST') {
+          academicData = input;
+          graduation = {id:'example', time:new Date().toISOString(), state:'ready',
+            audit:{year:input.year, major:input.major, term:input.term, required:5, recorded:2, earned:2, end:5, final:5, thesis:0,
+              groups:[{name:'方向',required:2,earned:0,end:0,status:'替代待认定'}],excerpts:input.excerpts,
+              alternatives:[{group:'方向',from:'71000001',to:'72000001',name:'甲课',target:'甲课',credits:2,target_credits:2,page:1,covers:true,
+                impacts:[{name:'基础',remaining:3,required:3,met:true}]}]}};
+        }
+        return json(graduation);
+      }
+      if (url.pathname === '/api/workspace/graduation/review' && input.id === graduation.id) {
+        Object.assign(graduation,{state:'approved',answer:'复核完成 <em>text</em>',round:1});
+        return json({started:true});
+      }
       if (url.pathname === '/api/workspace/scan') {
         syncs++; health.scan = {id: 'manual-sync', state: 'queued'};
         await signalState(); return json(health.scan);
@@ -248,6 +264,29 @@ const {DatabaseSync} = require('node:sqlite');
     await page.getByRole('button', {name: '同步课程', exact: true}).waitFor({timeout: 2500});
     await page.locator('[data-nav="courses"]').click();
     await page.getByRole('heading', {name: '同步发现的课程', exact: true}).waitFor({timeout: 2500});
+    // Intercept the isolated session in this temporary test home. No campus traffic.
+    await electron.evaluate(async ({session}, docs) => {
+      const campus=session.fromPartition('persist:graduation');
+      await campus.setProxy({mode:'fixed_servers',proxyRules:'127.0.0.1:1'});
+      campus.protocol.handle('https', request=>new Response(docs[request.url] || 'unknown test route', {
+        headers:{'Content-Type':'text/html; charset=utf-8'}
+      }));
+    }, require('./graduation-fixture.cjs').docs);
+    await page.locator('[data-nav="graduation"]').click();
+    await page.locator('#grad-collect').click();
+    await page.locator('.grad-relation').waitFor({timeout:30000});
+    assert.deepEqual(academicData.missing,[]);
+    assert.equal(academicData.passed[0].state,'exempt');
+    assert.equal(academicData.planID,'501');
+    assert.deepEqual(academicData.current,['71000002']);
+    assert.equal(academicData.relations[0].to,'72000001');
+    assert.equal(academicData.excerpts.length,2);
+    assert.doesNotMatch(JSON.stringify(academicData),/9999999999|GPA_PRIVATE/);
+    assert.match(await page.locator('.grad-relation').innerText(),/仍达标/);
+    await page.locator('#grad-review').click();
+    await page.locator('.grad-answer').waitFor();
+    assert.equal(await page.locator('.grad-answer').textContent(),'复核完成 <em>text</em>');
+    assert.equal(await electron.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1);
     await page.locator('[data-nav="overview"]').click();
     changedAt = performance.now();
     task.status = 'reviewing'; await signalState();

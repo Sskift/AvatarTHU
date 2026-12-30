@@ -3,6 +3,7 @@ const {contextBridge, ipcRenderer} = require('electron');
 if (location.protocol === 'avatarthu:' && location.hostname === 'workspace' && ['/', '/editor', '/offline'].includes(location.pathname)) {
   contextBridge.exposeInMainWorld('avatarDesktop', Object.freeze({
     platform: process.platform,
+    graduation: action => ipcRenderer.invoke('avatar:graduation', action),
     control: action => ipcRenderer.invoke('avatar:control', action),
     ccSwitch: Object.freeze({
       list: () => ipcRenderer.invoke('avatar:ccswitch-list'),

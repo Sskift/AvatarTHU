@@ -496,6 +496,16 @@ func (a *App) workspaceAPI(w http.ResponseWriter, r *http.Request) bool {
 			result = a.workspaceOverview()
 		case r.Method == "GET" && action == "health":
 			result = a.workspaceHealth()
+		case action == "graduation" && len(parts) == 3 && r.Method == "GET":
+			result = a.graduationStatus()
+		case action == "graduation" && len(parts) == 3 && r.Method == "POST":
+			var in graduationInput
+			check(decodeWorkspaceJSON(w, r, &in))
+			result = a.saveGraduation(in)
+		case action == "graduation" && len(parts) == 4 && parts[3] == "review" && r.Method == "POST":
+			var in struct{ ID string }
+			check(decodeWorkspaceJSON(w, r, &in))
+			result = a.startGraduationReview(in.ID)
 		case r.Method == "GET" && action == "files":
 			rows := []M{}
 			for _, c := range a.workspaceCourses() {

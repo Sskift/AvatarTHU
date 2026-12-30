@@ -24,7 +24,7 @@ function route(args) {
   const task = args[args.indexOf('--task') + 1];
   const id = args.includes('--task') && /^[a-f0-9]{16}$/.test(task) ? task : '';
   if (args.includes('--editor')) return '/editor' + (id ? '#task=' + id : '');
-  const selected = ['overview', 'courses', 'files', 'artifacts', 'settings'].includes(view) ? view : 'overview';
+  const selected = ['overview', 'courses', 'files', 'artifacts', 'graduation', 'settings'].includes(view) ? view : 'overview';
   return '/#' + new URLSearchParams(id ? {view: 'task', id} : {view: selected});
 }
 async function endpoint(root) {

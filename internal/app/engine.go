@@ -141,7 +141,7 @@ func (a *App) runHarness(executor, job, prompt string, schema M, role string, pl
 	merge(proc, metadata)
 	proc["pid"] = cmd.Process.Pid
 	writeJSON(filepath.Join(job, "process.json"), proc)
-	if role != "question" {
+	if role != "question" && !boolean(plan, "read_only") {
 		writeJSON(a.data(executor+"-execution.json"), M{"state": "running", "tool": executor, "phase": role, "job": job, "pid": cmd.Process.Pid, "time": stamp()})
 	}
 	e = cmd.Wait()

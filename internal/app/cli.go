@@ -70,7 +70,7 @@ func Main(args []string) (code int) {
 		a.status()
 	case "app":
 		f := flag.NewFlagSet("app", flag.ContinueOnError)
-		view := f.String("view", "overview", "overview、courses、files、artifacts 或 settings")
+		view := f.String("view", "overview", "overview、courses、files、artifacts、graduation 或 settings")
 		task := f.String("task", "", "作业编号")
 		editor := f.Bool("editor", false, "在 App 中编辑报告")
 		check(f.Parse(args[1:]))

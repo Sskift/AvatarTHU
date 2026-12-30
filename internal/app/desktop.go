@@ -65,7 +65,7 @@ func (a *App) quitDesktop() {
 }
 
 func (a *App) openDesktop(tid string, editor bool, view string) {
-	ensure(view == "overview" || view == "courses" || view == "files" || view == "artifacts" || view == "settings", "无效的工作台页面")
+	ensure(view == "overview" || view == "courses" || view == "files" || view == "artifacts" || view == "graduation" || view == "settings", "无效的工作台页面")
 	args := []string{"--view", view}
 	if tid != "" {
 		ensure(len(readMap(a.taskPath(tid))) > 0, "找不到这份作业")
