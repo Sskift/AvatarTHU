@@ -46,6 +46,9 @@ func main() {
 	must(cmd.Run())
 	copyFile("README.md", filepath.Join(stage, "README.md"))
 	copyFile("README.en.md", filepath.Join(stage, "README.en.md"))
+	for _, guide := range []string{"graduation.md", "directory-layout.md"} {
+		copyFile(filepath.Join("docs", guide), filepath.Join(stage, "docs", guide))
+	}
 	must(filepath.WalkDir("docs/images", func(p string, d os.DirEntry, e error) error {
 		if e != nil {
 			return e
